@@ -91,8 +91,16 @@ class RecedingHorizonPlanner:
 
         speed = vehicle.forward_speed
         lateral = -vehicle.vx * vehicle.hy + vehicle.vy * vehicle.hx
-        if not 0.0 <= speed <= c.max_speed + 1e-8 or abs(lateral) > max(0.25, 0.15 * speed):
-            return PlanResult(failure="vehicle is outside the low-speed forward-motion model")
+        if not 0.0 <= speed <= c.max_speed + 1e-8:
+            return PlanResult(
+                failure=f"forward speed {speed:.2f} m/s outside [0, {c.max_speed:.2f}] m/s",
+            )
+        max_lateral_speed = max(0.25, 0.15 * speed)
+        if abs(lateral) > max_lateral_speed:
+            return PlanResult(
+                failure=(f"lateral speed {lateral:.2f} m/s exceeds "
+                         f"{max_lateral_speed:.2f} m/s at {speed:.2f} m/s"),
+            )
         if abs(previous_curvature) > c.max_curvature + 1e-8:
             return PlanResult(failure="previous curvature exceeds the configured limit")
 

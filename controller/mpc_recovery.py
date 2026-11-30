@@ -23,14 +23,14 @@ if TYPE_CHECKING:
 CONTROL_PERIOD = 0.05  # s
 HORIZON = 20
 MODEL_SPEED = 12.0  # m/s, nominal linearization speed
-RECOVERY_SPEED = 10.0  # m/s
 MIN_MODEL_SPEED, MAX_MODEL_SPEED = 6.0, 20.0
 MAX_MODEL_SLIP = math.radians(20.0)
 MAX_MODEL_HEADING_ERROR = math.radians(35.0)
 MAX_MODEL_YAW_RATE = math.radians(65.0)
 THROTTLE_SLIP_LIMIT = math.radians(4.0)
 MAX_STEERING_STEP = 0.10  # normalized input per tick
-MAX_RECOVERY_THROTTLE = 0.12
+MAX_RECOVERY_THROTTLE = 0.5
+MAX_PATH_TRACKING_THROTTLE = 0.7
 MAX_MPC_BRAKE = 0.30
 THROTTLE_GAIN, BRAKE_GAIN = 3.0, 6.0  # estimated m/s² per unit input
 SOLVER_TIME_LIMIT = 0.040  # s
@@ -64,9 +64,16 @@ class MPCRecoveryController:
         self.config = config
         self._configured_lane = lane
         self._max_steering = clamp(config.max_steering, 0.0, 1.0)
-        self._min_accel = -BRAKE_GAIN * clamp(config.max_brake, 0.0, MAX_MPC_BRAKE)
-        self._max_accel = THROTTLE_GAIN * clamp(
-            min(config.max_throttle, config.recover_max_throttle), 0.0, MAX_RECOVERY_THROTTLE
+        self._min_accel = -BRAKE_GAIN * clamp(
+            min(config.max_brake, MAX_MPC_BRAKE), 0.0, MAX_MPC_BRAKE,
+        )
+        self._max_recovery_accel = THROTTLE_GAIN * clamp(
+            min(config.max_throttle, config.recover_max_throttle, MAX_RECOVERY_THROTTLE),
+            0.0, MAX_RECOVERY_THROTTLE,
+        )
+        self._max_path_accel = THROTTLE_GAIN * clamp(
+            min(config.max_throttle, MAX_PATH_TRACKING_THROTTLE),
+            0.0, MAX_PATH_TRACKING_THROTTLE,
         )
         self._build_problem()
         self.reset()
@@ -205,11 +212,14 @@ class MPCRecoveryController:
         """Track a time-aligned path or stabilize independently of that path."""
         speed = pursuer.forward_speed
         lateral_speed = -pursuer.vx * pursuer.hy + pursuer.vy * pursuer.hx
+        lead_speed = lead.forward_speed
         if not all(math.isfinite(v) for v in (
             pursuer.x, pursuer.y, speed, lateral_speed, yaw_rate, pursuer.heading,
-            road_heading,
+            road_heading, lead_speed,
         )):
             return self._fallback(lead_slow, "invalid vehicle state")
+        if mode not in (MPCMode.RECOVERY, MPCMode.PATH_TRACKING):
+            return self._fallback(lead_slow, "unknown MPC mode")
         if self._lane is None:
             # An entry-pose reference supports stabilization without surveyed lane data.
             self._lane = RecoveryLane(pursuer.x, pursuer.y, road_heading, half_width=1.5)
@@ -220,21 +230,63 @@ class MPCRecoveryController:
             )
         cross_track = lane.cross_track_error(pursuer.x, pursuer.y)
         heading_error = wrap_angle(pursuer.heading - lane.heading)
-        sideslip = abs(math.atan2(lateral_speed, speed))
-        if (not MIN_MODEL_SPEED <= speed <= MAX_MODEL_SPEED
-                or sideslip > MAX_MODEL_SLIP or abs(yaw_rate) > MAX_MODEL_YAW_RATE
-                or abs(heading_error) > MAX_MODEL_HEADING_ERROR):
-            return self._fallback(lead_slow, "outside the MPC model envelope")
-
+        sideslip = math.atan2(lateral_speed, speed)
         c = self.config
-        target_speed = 0.0 if lead_slow else RECOVERY_SPEED
+        if mode == MPCMode.RECOVERY:
+            target_speed = (0.0 if lead_slow else
+                            clamp(lead_speed, MIN_MODEL_SPEED, MAX_MODEL_SPEED))
+        else:
+            target_speed = clamp(lead_speed, 0.0, MAX_MODEL_SPEED)
+
+        model_violations = (
+            abs(sideslip) > MAX_MODEL_SLIP or abs(yaw_rate) > MAX_MODEL_YAW_RATE
+            or abs(heading_error) > MAX_MODEL_HEADING_ERROR
+        )
+        if model_violations:
+            reason = (
+                "outside the MPC model envelope "
+                f"(sideslip={math.degrees(sideslip):+.1f} deg, "
+                f"yaw_rate={math.degrees(yaw_rate):+.1f} deg/s, "
+                f"heading_error={math.degrees(heading_error):+.1f} deg)"
+            )
+            if mode == MPCMode.RECOVERY and not lead_slow and 0.0 <= speed < MIN_MODEL_SPEED:
+                self._previous[:] = self._steering(0.0), 0.0
+                self.last_fallback_reason = f"{reason}; coasting below MPC minimum speed"
+                return Command(steering=self._previous[0])
+            return self._fallback(
+                lead_slow, reason,
+            )
+
+        if not MIN_MODEL_SPEED <= speed <= MAX_MODEL_SPEED:
+            if (mode == MPCMode.RECOVERY and not lead_slow
+                    and 0.0 <= speed < MIN_MODEL_SPEED):
+                stable_enough_to_accelerate = (
+                    abs(sideslip) <= THROTTLE_SLIP_LIMIT
+                    and abs(yaw_rate) <= c.stable_yaw_rate
+                    and abs(heading_error) <= c.stable_heading_error
+                )
+                throttle = (
+                    min(c.recover_max_throttle, MAX_RECOVERY_THROTTLE, c.max_throttle)
+                    if stable_enough_to_accelerate and speed < target_speed else 0.0
+                )
+                acceleration = THROTTLE_GAIN * throttle
+                self._previous[:] = self._steering(0.0), acceleration
+                self.last_fallback_reason = (
+                    f"below MPC model speed range ({speed:.2f} m/s); "
+                    f"low-speed recovery throttle={throttle:.2f}"
+                )
+                return Command(steering=self._previous[0], throttle=throttle)
+            return self._fallback(
+                lead_slow,
+                f"outside the MPC model speed range ({speed:.2f} m/s; "
+                f"expected {MIN_MODEL_SPEED:.2f}-{MAX_MODEL_SPEED:.2f} m/s)",
+            )
+
         reference = None
         if mode == MPCMode.PATH_TRACKING and not lead_slow:
             reference = self._path_reference(path, lane, pursuer.time, target_speed)
             if reference is None:
                 return self._fallback(lead_slow, "missing, stale, or infeasible path reference")
-        elif mode not in (MPCMode.RECOVERY, MPCMode.PATH_TRACKING):
-            return self._fallback(lead_slow, "unknown MPC mode")
 
         target_heading, target_yaw = (
             (reference[0, 1], reference[0, 3]) if reference is not None else (0.0, 0.0)
@@ -243,9 +295,13 @@ class MPCRecoveryController:
             not lead_slow and abs(cross_track) <= lane.half_width
             and abs(yaw_rate - target_yaw) <= c.stable_yaw_rate
             and abs(wrap_angle(heading_error - target_heading)) <= c.stable_heading_error
-            and sideslip <= THROTTLE_SLIP_LIMIT
+            and abs(sideslip) <= THROTTLE_SLIP_LIMIT
         )
-        max_accel = self._max_accel if throttle_allowed else 0.0
+        configured_max_accel = (
+            self._max_path_accel if mode == MPCMode.PATH_TRACKING
+            else self._max_recovery_accel
+        )
+        max_accel = configured_max_accel if throttle_allowed else 0.0
         state = np.array([
             cross_track, heading_error, lateral_speed, yaw_rate, speed - target_speed,
         ])

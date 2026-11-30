@@ -46,6 +46,7 @@ class MPCRecoveryTest(unittest.TestCase):
             previous = command.steering
 
     def test_light_throttle_only_when_settled(self):
+        self.lead = car(speed=12.0)
         stable = self.command(car())
         self.assertIsNone(self.mpc.last_fallback_reason)
         self.assertGreater(stable.throttle, 0.0)
@@ -59,7 +60,12 @@ class MPCRecoveryTest(unittest.TestCase):
 
     def test_outside_model_range_uses_bounded_braking(self):
         self.mpc = MPCRecoveryController(PitConfig(max_brake=0.2))
-        for state in (car(speed=2.0), car(lateral_speed=5.0), car(speed=float("nan"))):
+        self.lead = car(speed=12.0)
+        low_speed = self.command(car(speed=2.0))
+        self.assertGreater(low_speed.throttle, 0.0)
+        self.assertEqual(low_speed.brake, 0.0)
+        self.assertIn("low-speed recovery throttle", self.mpc.last_fallback_reason)
+        for state in (car(lateral_speed=5.0), car(speed=float("nan"))):
             with self.subTest(state=state):
                 command = self.command(state)
                 self.assertEqual(command.throttle, 0.0)
@@ -105,7 +111,7 @@ class MPCRecoveryTest(unittest.TestCase):
         recovery = self.mpc.command(car(), self.lead, road_heading=0.0, yaw_rate=0.0,
                                     lead_slow=False, mode=MPCMode.RECOVERY, path=path)
         self.assertAlmostEqual(recovery.steering, 0.0)
-        self.assertGreater(recovery.throttle, 0.0)
+        self.assertEqual(recovery.throttle, 0.0)  # Already matching Lead's 8 m/s.
 
     def test_path_mode_reanchors_the_reference_to_the_current_pose(self):
         mpc = MPCRecoveryController(
@@ -116,6 +122,14 @@ class MPCRecoveryTest(unittest.TestCase):
         mpc.command(car(), self.lead, road_heading=0.0, yaw_rate=0.0,
                     lead_slow=False, mode=MPCMode.PATH_TRACKING, path=path)
         self.assertIsNone(mpc.last_fallback_reason)
+
+    def test_recovery_tracks_lead_speed_and_path_mode_has_higher_acceleration_cap(self):
+        self.lead = car(speed=16.0)
+        state = car(speed=8.0)
+        with patch.object(self.mpc, "_solve", return_value=(0.0, 0.0)) as solve:
+            self.command(state)
+        self.assertAlmostEqual(solve.call_args.args[0][4], -8.0)
+        self.assertGreater(self.mpc._max_path_accel, self.mpc._max_recovery_accel)
 
     def test_planner_path_to_lineup_point_is_accepted_in_path_mode(self):
         pursuer = VehicleState(0.0, -10.0, -2.4, 10.0, 0.0, 1.0, 0.0)

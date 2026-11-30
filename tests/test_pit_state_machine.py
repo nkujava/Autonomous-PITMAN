@@ -172,6 +172,33 @@ class TransitionTest(unittest.TestCase):
         self.assertIs(self.machine.state, State.CHASE)
         self.assertTrue(cmd.ai_chase)
 
+    def test_sustained_line_up_slip_transitions_to_recover(self):
+        config = PitConfig(lineup_slip_hold_time=0.15)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "line-up slip fixture")
+
+        def pursuer(t, lateral_speed=0.0):
+            return VehicleState(
+                t, config.lineup_lateral, SPEED * t - config.lineup_behind,
+                -lateral_speed, SPEED, 0.0, 1.0,
+            )
+
+        machine.update(pursuer(0.0, 3.0), lead_at(0.0, speed=15.0))
+        machine.update(pursuer(0.05), lead_at(0.05, speed=15.0))
+        machine.update(pursuer(0.10), lead_at(0.10, speed=15.0))
+        machine.update(pursuer(0.15), lead_at(0.15, speed=15.0))
+        machine.update(pursuer(0.20), lead_at(0.20, speed=15.0))
+        # A brief slip can keep the predictor elevated for a moment, but its hold timer resets.
+        self.assertIs(machine.state, State.LINE_UP)
+        machine.update(pursuer(0.25, 3.0), lead_at(0.25, speed=15.0))
+        machine.update(pursuer(0.30, 3.0), lead_at(0.30, speed=15.0))
+        self.assertIs(machine.state, State.LINE_UP)
+        machine.update(pursuer(0.35, 3.0), lead_at(0.35, speed=15.0))
+        self.assertIs(machine.state, State.LINE_UP)
+        machine.update(pursuer(0.40, 3.0), lead_at(0.40, speed=15.0))
+        self.assertIs(machine.state, State.RECOVER)
+        self.assertIn("line-up loss of control", machine.transitions[-1].reason)
+
     def test_alignment_must_hold_before_pit(self):
         hold = self.machine.config.entry_hold_time
         t = run_until(self.machine, self.aligned, lead_at, 0.5 * hold)

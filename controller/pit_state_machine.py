@@ -129,6 +129,9 @@ class PitConfig:
     chase_aggression: float = 1.0      # BeamNG AI aggression, 0..1
     chase_cooldown: float = 5.0        # s after a collision with Lead before CHASE may be re-entered
 
+    lineup_max_slip: float = math.radians(12)
+    lineup_max_yaw_rate: float = math.radians(65)
+    lineup_slip_hold_time: float = 0.15  # s predicted slip/yaw must persist before RECOVER
     lookahead: float = 8.0             # m pure-pursuit look-ahead along the offset line
     max_closing_speed: float = 8.0     # m/s max speed difference while closing the gap
     gap_gain: float = 2              # (m/s) per m of longitudinal error
@@ -292,6 +295,7 @@ class PitStateMachine:
         self.last_collision_time = None   # last time the two cars' footprints overlapped
         self._lead_slow = False           # RECOVER: Lead below the slow-speed threshold
         self._far_since = None            # time LINE_UP first fell past the CHASE distance
+        self._lineup_slip_since = None
         self._lineup_speed = SpeedPI(self.config)
         self._recovery = get_recovery_controller(recovery_controller, lane=recovery_lane)(self.config)
 
@@ -339,6 +343,7 @@ class PitStateMachine:
         self._entered = now
         self._timer_start = None
         self._lineup_speed.reset()
+        self._lineup_slip_since = None
         if target is State.RECOVER:
             self._recovery.reset()
 
@@ -373,6 +378,15 @@ class PitStateMachine:
         checks = (("yaw rate", yaw_rate, c.pit_max_yaw_rate, " deg/s"),
                   ("sideslip", slip, c.pit_max_slip, " deg"),
                   ("heading", heading, c.pit_max_heading_error, " deg"))
+        return [f"{name} {math.degrees(value):+.0f}{unit}"
+                for name, value, limit, unit in checks if abs(value) > limit]
+
+    def lineup_loss_of_control_warnings(self) -> list[str]:
+        """Predicted slip/yaw violations for the MPC's LINE_UP operating envelope."""
+        c = self.config
+        yaw_rate, slip, _ = self._stability.predict(c.prediction_horizon)
+        checks = (("yaw rate", yaw_rate, c.lineup_max_yaw_rate, " deg/s"),
+                  ("sideslip", slip, c.lineup_max_slip, " deg"))
         return [f"{name} {math.degrees(value):+.0f}{unit}"
                 for name, value, limit, unit in checks if abs(value) > limit]
 
@@ -416,38 +430,53 @@ class PitStateMachine:
 
         if self.state is State.LINE_UP:
             distance = self.lineup_distance(pursuer, lead)
-            if distance <= c.chase_distance + c.chase_hysteresis:
-                self._far_since = None
-            elif self._far_since is None:
-                self._far_since = now
-            if (self._far_since is not None and self.chase_allowed(now)
-                    and now - self._far_since >= c.chase_reenter_hold):
-                self._far_since = None
-                self._go(State.CHASE, now, f"{distance:.1f} m from line-up point")
-                return Command(ai_chase=True)
-            speed_error = pursuer.forward_speed - lead.forward_speed
-            aligned = (
-                lead.forward_speed >= c.min_lead_speed
-                and abs(speed_error) <= c.speed_tolerance
-                and abs(longitudinal + c.lineup_behind) <= c.longitudinal_tolerance
-                and abs(lateral - c.side * c.lineup_lateral) <= c.lateral_tolerance
-                and abs(wrap_angle(pursuer.heading - lead.heading)) <= c.heading_tolerance
-            )
-            if self._held(aligned, now, c.entry_hold_time):
-                self._road_heading = lead.heading
-                self.pit_attempts += 1
-                self.contact_made = False
-                self._go(State.PIT, now, f"aligned (attempt {self.pit_attempts})")
+            slip_or_yaw = self.lineup_loss_of_control_warnings()
+            if slip_or_yaw:
+                if self._lineup_slip_since is None:
+                    self._lineup_slip_since = now
             else:
-                gap_error = -c.lineup_behind - longitudinal   # >0: Pursuer too far back
-                desired = lead.forward_speed + clamp(
-                    c.gap_gain * gap_error, -c.max_closing_speed, c.max_closing_speed
+                self._lineup_slip_since = None
+            if (self._lineup_slip_since is not None
+                    and now - self._lineup_slip_since >= c.lineup_slip_hold_time):
+                self._road_heading = lead.heading
+                reason = ", ".join(slip_or_yaw)
+                self._go(State.RECOVER, now, f"line-up loss of control: {reason}")
+                in_state = 0.0
+            else:
+                if distance <= c.chase_distance + c.chase_hysteresis:
+                    self._far_since = None
+                elif self._far_since is None:
+                    self._far_since = now
+                if (self._far_since is not None and self.chase_allowed(now)
+                        and now - self._far_since >= c.chase_reenter_hold):
+                    self._far_since = None
+                    self._go(State.CHASE, now, f"{distance:.1f} m from line-up point")
+                    return Command(ai_chase=True)
+                speed_error = pursuer.forward_speed - lead.forward_speed
+                aligned = (
+                    lead.forward_speed >= c.min_lead_speed
+                    and abs(speed_error) <= c.speed_tolerance
+                    and abs(longitudinal + c.lineup_behind) <= c.longitudinal_tolerance
+                    and abs(lateral - c.side * c.lineup_lateral) <= c.lateral_tolerance
+                    and abs(wrap_angle(pursuer.heading - lead.heading)) <= c.heading_tolerance
                 )
-                throttle, brake = self._lineup_speed.command(pursuer.forward_speed, max(0.0, desired))
-                steering = self._track_offset_line(
-                    pursuer, lead, c.side * c.lineup_lateral, c.lookahead, c.max_steering
-                )
-                return Command(steering, throttle, brake)
+                if self._held(aligned, now, c.entry_hold_time):
+                    self._road_heading = lead.heading
+                    self.pit_attempts += 1
+                    self.contact_made = False
+                    self._go(State.PIT, now, f"aligned (attempt {self.pit_attempts})")
+                else:
+                    gap_error = -c.lineup_behind - longitudinal   # >0: Pursuer too far back
+                    desired = lead.forward_speed + clamp(
+                        c.gap_gain * gap_error, -c.max_closing_speed, c.max_closing_speed
+                    )
+                    throttle, brake = self._lineup_speed.command(
+                        pursuer.forward_speed, max(0.0, desired),
+                    )
+                    steering = self._track_offset_line(
+                        pursuer, lead, c.side * c.lineup_lateral, c.lookahead, c.max_steering
+                    )
+                    return Command(steering, throttle, brake)
 
         if self.state is State.PIT:
             if self.in_contact(longitudinal, lateral):

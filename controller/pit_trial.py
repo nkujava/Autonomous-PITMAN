@@ -172,7 +172,7 @@ def run_pit_trial(
                             path=plan.samples,
                         )
                         reason = lineup_mpc.last_fallback_reason
-                        if reason == "outside the MPC model envelope":
+                        if reason is not None and reason.startswith("outside the MPC model"):
                             reason = f"{reason}; using state-machine line-up control"
                         else:
                             cmd = mpc_command
