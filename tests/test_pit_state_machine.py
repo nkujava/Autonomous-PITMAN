@@ -97,6 +97,30 @@ class LeadFrameTest(unittest.TestCase):
         self.assertAlmostEqual(machine.lineup_target_speed(aligned, lead), 2.0)
         self.assertAlmostEqual(machine.lineup_target_speed(ahead, lead), 2.0)
 
+    def test_lineup_lookahead_grows_with_speed_and_softens_staging_turn(self):
+        config = PitConfig(side=1, lineup_lookahead_time=0.75)
+        machine = PitStateMachine(config)
+        lead = lead_at(0.0)
+        slow = car(0.0, 0.0, -23.0, speed=8.0)
+        fast = car(0.0, 0.0, -23.0, speed=36.0)
+
+        self.assertAlmostEqual(machine.lineup_lookahead(slow), config.lookahead)
+        self.assertAlmostEqual(machine.lineup_lookahead(fast), 27.0)
+
+        stage_longitudinal = (
+            -config.lineup_behind - config.contact_longitudinal
+            - config.lineup_staging_clearance
+        )
+        fixed_lookahead_steer = machine._track_offset_line(
+            fast, lead, config.lineup_lateral, config.lookahead, config.max_steering,
+            max_longitudinal=stage_longitudinal,
+        )
+        speed_scaled_steer = machine._track_offset_line(
+            fast, lead, config.lineup_lateral, machine.lineup_lookahead(fast),
+            config.max_steering, max_longitudinal=stage_longitudinal,
+        )
+        self.assertLess(abs(speed_scaled_steer), abs(fixed_lookahead_steer))
+
 
 class VehicleGeometryTest(unittest.TestCase):
     def test_compact_lead_and_fullsize_pursuer(self):

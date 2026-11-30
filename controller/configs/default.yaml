@@ -32,6 +32,7 @@ lineup_slip_hold_time: 0.15 # s predicted slip/yaw must persist before RECOVER
 
 # --- LINE_UP: closing in ----------------------------------------------------
 lookahead: 8.0             # m pure-pursuit look-ahead
+lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
 max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
 gap_gain: 2.0              # (m/s) per m of longitudinal gap error
 max_throttle: 1.0

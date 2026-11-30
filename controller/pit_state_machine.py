@@ -134,6 +134,7 @@ class PitConfig:
     lineup_max_yaw_rate: float = math.radians(65)
     lineup_slip_hold_time: float = 0.15  # s predicted slip/yaw must persist before RECOVER
     lookahead: float = 8.0             # m pure-pursuit look-ahead along the offset line
+    lineup_lookahead_time: float = 0.75  # s minimum preview time for high-speed LINE_UP steering
     max_closing_speed: float = 8.0     # m/s max speed difference while closing the gap
     gap_gain: float = 2              # (m/s) per m of longitudinal error
     lineup_staging_clearance: float = 2.0  # m behind the Lead's footprint before moving alongside
@@ -365,6 +366,13 @@ class PitStateMachine:
             lead.y + lead.hy * planner_longitudinal - lead.hx * lateral,
         )
 
+    def lineup_lookahead(self, pursuer: VehicleState) -> float:
+        """Scale LINE_UP fallback preview with speed while preserving its configured minimum."""
+        return max(
+            self.config.lookahead,
+            pursuer.forward_speed * self.config.lineup_lookahead_time,
+        )
+
     @property
     def lineup_phase(self) -> str:
         """Current approach phase: reach the safe rear-side point or match speed beside Lead."""
@@ -576,7 +584,8 @@ class PitStateMachine:
                         pursuer.forward_speed, self.lineup_target_speed(pursuer, lead),
                     )
                     steering = self._track_offset_line(
-                        pursuer, lead, c.side * c.lineup_lateral, c.lookahead, c.max_steering,
+                        pursuer, lead, c.side * c.lineup_lateral,
+                        self.lineup_lookahead(pursuer), c.max_steering,
                         max_longitudinal=(
                             -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance
                             if self._lineup_staging else -c.lineup_behind
@@ -632,7 +641,8 @@ class PitStateMachine:
                 self._go(State.LINE_UP, now, "stable; Lead still driving")
                 # Coast for this tick; LINE_UP speed control starts next update.
                 return Command(self._track_offset_line(
-                    pursuer, lead, c.side * c.lineup_lateral, c.lookahead, c.max_steering,
+                    pursuer, lead, c.side * c.lineup_lateral,
+                    self.lineup_lookahead(pursuer), c.max_steering,
                     max_longitudinal=(
                         -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance
                     ),

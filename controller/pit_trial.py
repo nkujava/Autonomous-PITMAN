@@ -120,6 +120,7 @@ def run_pit_trial(
     pit_config: str | None = "default",
     recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
     recovery_lane: RecoveryLane | None = None,
+    lineup_mpc_max_speed: float | None = None,
     focus: str | None = None,
     realtime: bool = False,
     abort: Callable[[], bool] | None = None,
@@ -140,6 +141,8 @@ def run_pit_trial(
     selects the feedback controller used in RECOVER. ``recovery_lane`` optionally
     gives MPC a surveyed straight reference. Returns the state machine so callers
     can inspect ``transitions`` and ``pit_attempts``.
+    ``lineup_mpc_max_speed`` experimentally extends PATH_TRACKING only; RECOVER
+    retains its normal MPC speed envelope.
     """
     overrides = {}
     if pit_config is not None:
@@ -165,13 +168,31 @@ def run_pit_trial(
         )
         print(f"  MPC reference: {reference}", flush=True)
         from .mpc_recovery import (
-            MAX_MODEL_SPEED, MIN_MODEL_SPEED, MPCMode, MPCRecoveryController,
+            MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MIN_MODEL_SPEED,
+            MPCMode, MPCRecoveryController,
         )
         from .planner import PlannerLimits, RecedingHorizonPlanner
 
+        if lineup_mpc_max_speed is not None and (
+            not isfinite(lineup_mpc_max_speed)
+            or not MAX_MODEL_SPEED < lineup_mpc_max_speed <= MAX_EXPERIMENTAL_PATH_SPEED
+        ):
+            raise ValueError(
+                f"lineup_mpc_max_speed must be greater than {MAX_MODEL_SPEED:g} and "
+                f"at most {MAX_EXPERIMENTAL_PATH_SPEED:g} m/s."
+            )
+        path_tracking_max_speed = lineup_mpc_max_speed or MAX_MODEL_SPEED
+        planner_max_speed = (
+            max(LINEUP_PLANNER_MAX_SPEED, path_tracking_max_speed + 1.0)
+            if lineup_mpc_max_speed is not None else LINEUP_PLANNER_MAX_SPEED
+        )
+        lineup_goal_speed_limit = (
+            path_tracking_max_speed
+            if lineup_mpc_max_speed is not None else LINEUP_PLANNER_MAX_SPEED
+        )
         lineup_planner = RecedingHorizonPlanner(
             limits=PlannerLimits(
-                max_speed=LINEUP_PLANNER_MAX_SPEED,
+                max_speed=planner_max_speed,
                 max_acceleration=1.5, max_deceleration=2.5,
                 max_lateral_acceleration=6.0,
             ),
@@ -180,14 +201,22 @@ def run_pit_trial(
         lineup_mpc = MPCRecoveryController(
             config,
             lane=RecoveryLane(0.0, 0.0, 0.0, half_width=lineup_lane_width),
+            path_tracking_max_speed=path_tracking_max_speed,
         )
         print(
-            f"  MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{MAX_MODEL_SPEED:.1f} m/s "
-            f"({MIN_MODEL_SPEED * 2.23694:.0f}-{MAX_MODEL_SPEED * 2.23694:.0f} mph); "
-            f"LINE_UP planner range: 0.0-{LINEUP_PLANNER_MAX_SPEED:.1f} m/s. "
-            f"Outside the MPC envelope, LINE_UP uses state-machine control.",
+            f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{MAX_MODEL_SPEED:.1f} m/s; "
+            f"LINE_UP MPC envelope: {MIN_MODEL_SPEED:.1f}-{path_tracking_max_speed:.1f} m/s "
+            f"({MIN_MODEL_SPEED * 2.23694:.0f}-{path_tracking_max_speed * 2.23694:.0f} mph); "
+            f"planner range: 0.0-{planner_max_speed:.1f} m/s. "
+            f"Outside its envelope, LINE_UP uses state-machine control.",
             flush=True,
         )
+        if lineup_mpc_max_speed is not None:
+            print(
+                "  WARNING: LINE_UP speed extension is experimental; the vehicle fit "
+                "above 21 m/s is extrapolated.",
+                flush=True,
+            )
         print("  MPC modes: LINE_UP=PATH_TRACKING; RECOVER=RECOVERY.", flush=True)
         print(
             f"  LINE_UP handoff: {config.chase_distance:.1f} m, "
@@ -236,6 +265,10 @@ def run_pit_trial(
         chase_speed_limit = None
         printed = 0
         last_mpc_log_signature = None
+        lineup_peak_speed = 0.0
+        lineup_peak_yaw_rate = 0.0
+        lineup_peak_lateral_accel = 0.0
+        lineup_peak_steering = 0.0
         print(f"  t=  0.00s start in {machine.state.value}", flush=True)
 
         tick = 0
@@ -307,7 +340,7 @@ def run_pit_trial(
                     lineup_active = True
                     goal_speed = min(
                         machine.lineup_target_speed(pursuer_state, lead_state),
-                        LINEUP_PLANNER_MAX_SPEED,
+                        lineup_goal_speed_limit,
                     )
                     plan = lineup_planner.plan(
                         pursuer_state,
@@ -378,6 +411,14 @@ def run_pit_trial(
                         flush=True,
                     )
                     last_mpc_log_signature = signature
+            if machine.state is State.LINE_UP:
+                speed = abs(pursuer_state.forward_speed)
+                lineup_peak_speed = max(lineup_peak_speed, speed)
+                lineup_peak_yaw_rate = max(lineup_peak_yaw_rate, abs(yaw_rate))
+                lineup_peak_lateral_accel = max(
+                    lineup_peak_lateral_accel, speed * abs(yaw_rate),
+                )
+                lineup_peak_steering = max(lineup_peak_steering, abs(cmd.steering))
             if cmd.ai_chase and not ai_active:
                 chase_speed_limit = hand_to_ai(lead_state.forward_speed)
                 print(
@@ -408,9 +449,22 @@ def run_pit_trial(
             if not ai_active:
                 pursuer.control(steering=cmd.steering, throttle=cmd.throttle,
                                 brake=cmd.brake, parkingbrake=cmd.parkingbrake)
-            for t in machine.transitions[printed:]:
+            new_transitions = machine.transitions[printed:]
+            for t in new_transitions:
                 print(f"  t={t.time - start:6.2f}s {t.source.value} -> {t.target.value} "
                       f"({t.reason})", flush=True)
+                if t.source is State.LINE_UP and lineup_peak_speed > 0.0:
+                    print(
+                        f"  LINE_UP peaks: speed={lineup_peak_speed:.1f} m/s, "
+                        f"yaw={lineup_peak_yaw_rate * 180 / pi:.1f} deg/s, "
+                        f"v*yaw={lineup_peak_lateral_accel:.1f} m/s^2 proxy, "
+                        f"|steering|={lineup_peak_steering:.2f}.",
+                        flush=True,
+                    )
+                    lineup_peak_speed = 0.0
+                    lineup_peak_yaw_rate = 0.0
+                    lineup_peak_lateral_accel = 0.0
+                    lineup_peak_steering = 0.0
             printed = len(machine.transitions)
             if machine.done and cmd.parkingbrake > 0.0:
                 break
@@ -425,6 +479,14 @@ def run_pit_trial(
         lead_mph = hypot(*lead.state["vel"][:2]) / 0.44704
         print(f"  Finished in {machine.state.value} after {elapsed:.1f} s, "
               f"{machine.pit_attempts} PIT attempt(s); Lead at {lead_mph:.1f} mph.", flush=True)
+        if lineup_peak_speed > 0.0:
+            print(
+                f"  LINE_UP peaks: speed={lineup_peak_speed:.1f} m/s, "
+                f"yaw={lineup_peak_yaw_rate * 180 / pi:.1f} deg/s, "
+                f"v*yaw={lineup_peak_lateral_accel:.1f} m/s^2 proxy, "
+                f"|steering|={lineup_peak_steering:.2f}.",
+                flush=True,
+            )
         if not machine.done:
             print("  WARNING: timed out before reaching STOP.", flush=True)
     finally:

@@ -2,6 +2,7 @@
 
 import math
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 from controller import PitConfig, PitStateMachine, State, VehicleState
@@ -9,6 +10,7 @@ from controller.mpc_recovery import (
     CONTROL_PERIOD,
     HORIZON,
     MAX_MODEL_SPEED,
+    MAX_EXPERIMENTAL_PATH_SPEED,
     MIN_MODEL_SPEED,
     MAX_RECOVERY_THROTTLE,
     MAX_STEERING_STEP,
@@ -46,6 +48,21 @@ class MPCRecoveryTest(unittest.TestCase):
             self.assertLessEqual(abs(command.steering - previous), MAX_STEERING_STEP + 1e-9)
             self.assertEqual(command.throttle, 0.0)
             previous = command.steering
+
+    def test_recovery_steering_settles_and_reengages_if_the_car_drifts(self):
+        with patch.object(self.mpc, "_solve", return_value=(0.08, -0.6)):
+            for tick in range(5):
+                correcting = self.command(replace(car(y=0.12), time=tick * CONTROL_PERIOD))
+                self.assertAlmostEqual(correcting.steering, 0.048)
+            settled = self.command(replace(car(y=0.12), time=5 * CONTROL_PERIOD))
+            self.assertEqual(settled.steering, 0.0)
+            self.assertAlmostEqual(settled.brake, correcting.brake)
+
+            small_drift = self.command(replace(car(y=0.18), time=6 * CONTROL_PERIOD))
+            self.assertEqual(small_drift.steering, 0.0)
+            larger_drift = self.command(replace(car(y=0.24), time=7 * CONTROL_PERIOD))
+            self.assertAlmostEqual(larger_drift.steering, 0.08)
+            self.assertLessEqual(abs(larger_drift.steering - small_drift.steering), MAX_STEERING_STEP)
 
     def test_light_throttle_only_when_settled(self):
         self.lead = car(speed=12.0)
@@ -114,6 +131,41 @@ class MPCRecoveryTest(unittest.TestCase):
                                     lead_slow=False, mode=MPCMode.RECOVERY, path=path)
         self.assertAlmostEqual(recovery.steering, 0.0)
         self.assertEqual(recovery.throttle, 0.0)  # Already matching Lead's 8 m/s.
+
+    def test_path_tracking_steering_slew_is_reduced_at_high_speed(self):
+        outputs = []
+        for speed in (12.0, 28.0):
+            mpc = MPCRecoveryController(
+                self.config, lane=RecoveryLane(0.0, 0.0, 0.0, half_width=1.5),
+            )
+            path = tuple(
+                TrajectorySample(
+                    i * CONTROL_PERIOD, i * CONTROL_PERIOD * speed,
+                    0.0, 0.0, 0.0, speed,
+                )
+                for i in range(1, HORIZON + 1)
+            )
+            with patch.object(mpc, "_solve", return_value=(0.5, 0.0)) as solve:
+                command = mpc.command(
+                    car(speed=speed), car(speed=speed), road_heading=0.0,
+                    yaw_rate=0.0, lead_slow=False,
+                    mode=MPCMode.PATH_TRACKING, path=path,
+                )
+
+            expected_step = mpc._path_tracking_steering_step(speed)
+            self.assertAlmostEqual(solve.call_args.args[4], expected_step)
+            self.assertAlmostEqual(command.steering, expected_step)
+            outputs.append(command.steering)
+
+        self.assertLess(outputs[1], outputs[0])
+
+    def test_recovery_steering_slew_remains_unchanged_at_high_speed(self):
+        speed = 28.0
+        with patch.object(self.mpc, "_solve", return_value=(0.5, 0.0)), \
+                patch.object(self.mpc, "_recovery_steering", return_value=0.5):
+            command = self.command(car(speed=speed))
+
+        self.assertAlmostEqual(command.steering, MAX_STEERING_STEP)
 
     def test_path_mode_reanchors_the_reference_to_the_current_pose(self):
         mpc = MPCRecoveryController(
@@ -211,6 +263,39 @@ class MPCRecoveryTest(unittest.TestCase):
         self.assertIsNone(mpc.last_fallback_reason)
         self.assertTrue(math.isfinite(recovery_command.steering))
         self.assertEqual(mpc._model_speed, 26.0)
+
+    def test_experimental_path_speed_extension_does_not_extend_recovery(self):
+        speed = 42.0
+        mpc = MPCRecoveryController(
+            self.config, lane=self.lane, path_tracking_max_speed=44.0,
+        )
+        path = tuple(
+            TrajectorySample(
+                i * CONTROL_PERIOD, i * CONTROL_PERIOD * speed,
+                0.0, 0.0, 0.0, speed,
+            )
+            for i in range(1, HORIZON + 1)
+        )
+        with patch.object(mpc, "_solve", return_value=(0.02, 0.0)):
+            path_command = mpc.command(
+                car(speed=speed), car(speed=speed), road_heading=0.0,
+                yaw_rate=0.0, lead_slow=False,
+                mode=MPCMode.PATH_TRACKING, path=path,
+            )
+
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertEqual(mpc._model_speed, 42.0)
+        self.assertGreater(path_command.steering, 0.0)
+
+        recovery_command = mpc.command(
+            car(speed=speed), car(speed=speed), road_heading=0.0, yaw_rate=0.0,
+            lead_slow=False, mode=MPCMode.RECOVERY,
+        )
+        self.assertIn(f"expected {MIN_MODEL_SPEED:.2f}-{MAX_MODEL_SPEED:.2f} m/s",
+                      mpc.last_fallback_reason)
+        self.assertEqual(recovery_command.throttle, 0.0)
+        self.assertGreater(recovery_command.brake, 0.0)
+        self.assertLessEqual(mpc._path_tracking_max_speed, MAX_EXPERIMENTAL_PATH_SPEED)
 
     def test_prediction_model_uses_high_speed_vehicle_fit(self):
         a, b = _prediction_model(24.0)
