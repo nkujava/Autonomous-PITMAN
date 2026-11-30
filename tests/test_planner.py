@@ -2,9 +2,11 @@
 
 import math
 import unittest
+from unittest.mock import patch
 
 from controller import VehicleState
-from controller.planner import HORIZON_STEPS, SAMPLE_PERIOD, RecedingHorizonPlanner
+from controller.planner import HORIZON_STEPS, SAMPLE_PERIOD, PlanResult, RecedingHorizonPlanner
+from Scripts.plot_planner_test import DISTURBANCE_TIME, SIDEWAYS_OFFSET, run_trial
 
 
 def vehicle(*, time=0.0, x=0.0, y=0.0, heading=0.0, speed=0.0):
@@ -63,6 +65,29 @@ class PlannerTest(unittest.TestCase):
                 result = self.planner.plan(state)
                 self.assertIsNotNone(result.failure)
                 self.assertEqual(result.samples, ())
+
+    def test_synthetic_plant_arrives_with_and_without_drift(self):
+        baseline = run_trial()
+        disturbed = run_trial(sideways_offset=SIDEWAYS_OFFSET)
+        self.assertIsNone(baseline.disturbance)
+        self.assertIsNotNone(disturbed.disturbance)
+        before, after = disturbed.disturbance
+        self.assertAlmostEqual(after.time, DISTURBANCE_TIME)
+        self.assertAlmostEqual(after.y - before.y, SIDEWAYS_OFFSET)
+        self.assertTrue(any(state == after for state, _ in disturbed.previews))
+        for trial in (baseline, disturbed):
+            self.assertTrue(trial.arrived, trial.failure)
+            self.assertLessEqual(trial.final_error, self.planner.limits.goal_tolerance)
+            self.assertLessEqual(trial.states[-1].speed, self.planner.limits.stop_speed)
+
+    def test_synthetic_trial_retains_the_path_on_failure(self):
+        preview = self.planner.plan(vehicle())
+        with patch.object(RecedingHorizonPlanner, "plan",
+                          side_effect=[preview, PlanResult(failure="infeasible")]):
+            trial = run_trial()
+        self.assertFalse(trial.arrived)
+        self.assertEqual(trial.failure, "infeasible")
+        self.assertAlmostEqual(trial.states[-1].time, 0.20)
 
 
 if __name__ == "__main__":
