@@ -25,6 +25,8 @@ py -V:3.12 -m unittest discover tests          # offline tests, no simulator nee
 
 All tunable parameters are in `controller/configs/*.yaml`, with angles in degrees. `pit_trial.py` runs the simulator loop.
 
+Select the pursuer's recovery controller with `recovery_controller` in the scenario YAML under `Configs/`. `pd` is the default baseline and is implemented in [`controller/recovery.py`](controller/recovery.py).
+
 ## Scenarios
 
 | Scenario | Map | Pursue vs. lead | Config |

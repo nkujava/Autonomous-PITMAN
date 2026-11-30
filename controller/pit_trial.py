@@ -12,6 +12,7 @@ from typing import Callable
 
 from .config_loader import load_pit_overrides, resolve_config_path
 from .pit_state_machine import PitConfig, PitStateMachine, VehicleState
+from .recovery import DEFAULT_RECOVERY_CONTROLLER
 
 STEPS_PER_SECOND = 60
 POLICE_LIGHTBAR = 1    # BeamNGpy set_lights lightbar: 0 off, 1 on, 2 higher intensity
@@ -46,6 +47,7 @@ def run_pit_trial(
     timeout: float = 90.0,
     pursuer_gear: int = 2,
     pit_config: str | None = "default",
+    recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
     focus: str | None = None,
     realtime: bool = False,
     abort: Callable[[], bool] | None = None,
@@ -62,7 +64,8 @@ def run_pit_trial(
     when it returns True (e.g. the player pressed R) the trial stops at once
     so the caller can restart it. ``pit_config`` names a file in
     controller/configs/ (or is a path, or None for PitConfig defaults);
-    ``config_overrides`` are applied on top of it. Returns the state machine so
+    ``config_overrides`` are applied on top of it. ``recovery_controller``
+    selects the feedback controller used in RECOVER. Returns the state machine so
     callers can inspect ``transitions`` and ``pit_attempts``.
     """
     overrides = {}
@@ -76,7 +79,8 @@ def run_pit_trial(
           f"Pursuer {getattr(pursuer, 'model', '?')} {pursuer_size[0]:.2f}x{pursuer_size[1]:.2f} m; "
           f"line-up {config.lineup_behind:.2f} m behind, {config.lineup_lateral:.2f} m to the "
           f"{'right' if config.side > 0 else 'left'}", flush=True)
-    machine = PitStateMachine(config)
+    machine = PitStateMachine(config, recovery_controller=recovery_controller)
+    print(f"  Recovery controller: {recovery_controller}", flush=True)
     aborted = False
 
     beamng.vehicles.switch(focus or pursuer.vid)

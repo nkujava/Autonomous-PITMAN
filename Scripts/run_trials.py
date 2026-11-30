@@ -6,6 +6,7 @@ import re
 import runpy
 import shutil
 import socket
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +17,10 @@ from beamngpy import BeamNGpy, Scenario
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # allow direct execution from Scripts/
+
+from controller.recovery import get_recovery_controller  # noqa: E402
+
 HOST = "127.0.0.1"
 PIPELINE = ["cleanup", "setup", "run"]
 PIT_CONFIG_DIR = ROOT / "controller" / "configs"
@@ -34,6 +39,7 @@ class TrialConfig:
     pit_config: Path | None = None
     manual: bool | None = None
     manual_vehicle: str | None = None
+    recovery_controller: str | None = None
 
     @property
     def driven_vehicle(self) -> str:
@@ -88,6 +94,9 @@ def read_config(path: Path) -> TrialConfig:
         raise ValueError("replay_on_reset must be true or false.")
 
     pit_config = pit_config_file(data["pit_config"]) if "pit_config" in data else None
+    recovery_controller = data.get("recovery_controller")
+    if "recovery_controller" in data:
+        get_recovery_controller(recovery_controller)
     if "manuel" in data:
         raise ValueError("Unknown key 'manuel'; did you mean 'manual'?")
     manual = yes_no("manual", data["manual"]) if "manual" in data else None
@@ -107,6 +116,7 @@ def read_config(path: Path) -> TrialConfig:
         data["scenario"], data["trials"], data["pipeline"], data["level"],
         prefab, data["player_vehicle"], script, replay_on_reset=replay_on_reset,
         pit_config=pit_config, manual=manual, manual_vehicle=manual_vehicle,
+        recovery_controller=recovery_controller,
     )
 
 
@@ -147,6 +157,8 @@ def run_scenario_script(
     if config.pit_config is not None:
         options["pit_config"] = str(config.pit_config)
         print(f"  PIT config selected by trial config: {config.pit_config.name}", flush=True)
+    if config.recovery_controller is not None:
+        options["recovery_controller"] = config.recovery_controller
     if config.manual is not None:
         options["manual"] = config.manual
         print(f"  Manual mode: {'y' if config.manual else 'n'}; "

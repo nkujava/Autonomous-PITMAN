@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE))
 
 import drive_to_southern_highway  # noqa: E402
 from controller.pit_trial import run_pit_trial  # noqa: E402
+from controller.recovery import DEFAULT_RECOVERY_CONTROLLER  # noqa: E402
 
 TIMEOUT_SECONDS = 120
 MANUAL_TIMEOUT_SECONDS = 300
@@ -42,7 +43,10 @@ def make_run(start_lead_ai, lead_start_mph=None):
             lead.set_velocity(lead_start_mph * METRES_PER_SECOND_PER_MPH, dt=1.0)
             print(f"  Lead starts at {lead_start_mph:g} mph.", flush=True)
 
-    def run(beamng, scenario, trial, pit_config=PIT_CONFIG, manual=False, reset_requested=None):
+    def run(
+        beamng, scenario, trial, pit_config=PIT_CONFIG, manual=False, reset_requested=None,
+        *, recovery_controller=DEFAULT_RECOVERY_CONTROLLER,
+    ):
         missing = {"lead", "pursue"}.difference(scenario.vehicles)
         if missing:
             raise RuntimeError(
@@ -53,14 +57,16 @@ def make_run(start_lead_ai, lead_start_mph=None):
             print("  You are driving lead. pursue is driven by the PIT controller.", flush=True)
             launch_lead(lead)
             run_pit_trial(beamng, lead, pursuer, timeout=MANUAL_TIMEOUT_SECONDS,
-                          pit_config=pit_config, focus="lead", realtime=True,
+                          pit_config=pit_config, recovery_controller=recovery_controller,
+                          focus="lead", realtime=True,
                           abort=reset_requested)
         else:
             start_lead_ai(beamng, scenario, trial)
             launch_lead(lead)
             print("  pursue is now driven by the PIT controller.", flush=True)
             run_pit_trial(beamng, lead, pursuer, timeout=TIMEOUT_SECONDS,
-                          pit_config=pit_config, abort=reset_requested)
+                          pit_config=pit_config, recovery_controller=recovery_controller,
+                          abort=reset_requested)
 
     return run
 

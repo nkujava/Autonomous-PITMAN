@@ -42,6 +42,9 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 
+from .control import Command, SpeedPI, clamp, wrap_angle
+from .recovery import DEFAULT_RECOVERY_CONTROLLER, get_recovery_controller, heading_hold_steering
+
 
 class State(Enum):
     CHASE = "chase"
@@ -49,15 +52,6 @@ class State(Enum):
     PIT = "pit"
     RECOVER = "recover"
     STOP = "stop"
-
-
-def wrap_angle(angle: float) -> float:
-    """Wrap an angle to [-pi, pi)."""
-    return (angle + math.pi) % (2.0 * math.pi) - math.pi
-
-
-def clamp(value: float, low: float, high: float) -> float:
-    return max(low, min(high, value))
 
 
 @dataclass(frozen=True)
@@ -102,17 +96,6 @@ class VehicleState:
             return 0.0
         lateral = -self.vx * self.hy + self.vy * self.hx
         return math.atan2(lateral, abs(self.forward_speed))
-
-
-@dataclass(frozen=True)
-class Command:
-    """Normalized BeamNG driver inputs for ``vehicle.control(...)``."""
-
-    steering: float = 0.0
-    throttle: float = 0.0
-    brake: float = 0.0
-    parkingbrake: float = 0.0
-    ai_chase: bool = False   # True: let BeamNG's chase AI drive; ignore the inputs above
 
 
 @dataclass(frozen=True)
@@ -286,7 +269,10 @@ class StabilityPredictor:
 class PitStateMachine:
     """Call :meth:`update` once per control interval with both vehicle states."""
 
-    def __init__(self, config: PitConfig | None = None) -> None:
+    def __init__(
+        self, config: PitConfig | None = None, *,
+        recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
+    ) -> None:
         self.config = config or PitConfig()
         if self.config.side not in (-1, 1):
             raise ValueError("PitConfig.side must be +1 (right) or -1 (left).")
@@ -303,7 +289,8 @@ class PitStateMachine:
         self.last_collision_time = None   # last time the two cars' footprints overlapped
         self._lead_slow = False           # RECOVER: Lead below the slow-speed threshold
         self._far_since = None            # time LINE_UP first fell past the CHASE distance
-        self._speed_integral = 0.0
+        self._lineup_speed = SpeedPI(self.config)
+        self._recovery = get_recovery_controller(recovery_controller)(self.config)
 
     # ------------------------------------------------------------------ helpers
 
@@ -339,7 +326,9 @@ class PitStateMachine:
         self.state = target
         self._entered = now
         self._timer_start = None
-        self._speed_integral = 0.0
+        self._lineup_speed.reset()
+        if target is State.RECOVER:
+            self._recovery.reset()
 
     def _held(self, condition: bool, now: float, duration: float) -> bool:
         """True once ``condition`` has been continuously true for ``duration`` s."""
@@ -349,15 +338,6 @@ class PitStateMachine:
         if self._timer_start is None:
             self._timer_start = now
         return now - self._timer_start >= duration
-
-    def _speed_command(self, current: float, desired: float) -> tuple[float, float]:
-        c = self.config
-        error = desired - current
-        self._speed_integral = clamp(
-            self._speed_integral + c.speed_ki * error, -c.integral_limit, c.integral_limit
-        )
-        demand = c.speed_kp * error + self._speed_integral
-        return clamp(demand, 0.0, c.max_throttle), clamp(-demand, 0.0, c.max_brake)
 
     def _track_offset_line(
         self, pursuer: VehicleState, lead: VehicleState, lateral: float,
@@ -373,13 +353,6 @@ class PitStateMachine:
         angle = math.atan2(pursuer.hx * to_y - pursuer.hy * to_x,
                            pursuer.hx * to_x + pursuer.hy * to_y)
         return clamp(-self.config.steer_gain * angle, -max_steering, max_steering)
-
-    def _hold_heading(self, pursuer: VehicleState, yaw_rate: float) -> float:
-        """PD steering that holds the road heading and damps yaw."""
-        c = self.config
-        error = wrap_angle(pursuer.heading - self._road_heading)   # >0: turned left
-        steering = c.heading_gain * error + c.yaw_rate_gain * yaw_rate
-        return clamp(steering, -c.max_steering, c.max_steering)
 
     def loss_of_control_warnings(self) -> list[str]:
         """Pursuer signals predicted to exceed their PIT limits within the horizon."""
@@ -458,7 +431,7 @@ class PitStateMachine:
                 desired = lead.forward_speed + clamp(
                     c.gap_gain * gap_error, -c.max_closing_speed, c.max_closing_speed
                 )
-                throttle, brake = self._speed_command(pursuer.forward_speed, max(0.0, desired))
+                throttle, brake = self._lineup_speed.command(pursuer.forward_speed, max(0.0, desired))
                 steering = self._track_offset_line(
                     pursuer, lead, c.side * c.lineup_lateral, c.lookahead, c.max_steering
                 )
@@ -507,20 +480,17 @@ class PitStateMachine:
                     pursuer, lead, c.side * c.lineup_lateral, c.lookahead, c.max_steering
                 ))
             else:
-                steering = self._hold_heading(pursuer, pursuer_yaw)
-                if self._lead_slow:
-                    # Lead (nearly) stopped: never accelerate, brake and wait.
-                    return Command(steering, 0.0, c.recover_slow_brake)
-                if abs(pursuer_yaw) > c.recover_throttle_yaw_rate:
-                    # Still yawing: no throttle until the spin is damped.
-                    return Command(steering, 0.0, c.recover_brake)
-                throttle, brake = self._speed_command(pursuer.forward_speed, lead.speed)
-                return Command(steering, min(throttle, c.recover_max_throttle), brake)
+                return self._recovery.command(
+                    pursuer, lead, road_heading=self._road_heading, yaw_rate=pursuer_yaw,
+                    lead_slow=self._lead_slow,
+                )
 
         # State.STOP
         parked = abs(pursuer.forward_speed) < c.stop_speed
         return Command(
-            0.0 if parked else self._hold_heading(pursuer, pursuer_yaw),
+            0.0 if parked else heading_hold_steering(
+                wrap_angle(pursuer.heading - self._road_heading), pursuer_yaw, c
+            ),
             0.0,
             1.0,
             1.0 if parked else 0.0,
