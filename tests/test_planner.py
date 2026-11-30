@@ -5,7 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from controller import VehicleState
-from controller.planner import HORIZON_STEPS, SAMPLE_PERIOD, PlanResult, RecedingHorizonPlanner
+from controller.planner import (
+    HORIZON_STEPS, SAMPLE_PERIOD, PlanResult, PlannerLimits, RecedingHorizonPlanner,
+)
 from Scripts.plot_planner_test import DISTURBANCE_TIME, SIDEWAYS_OFFSET, run_trial
 
 
@@ -57,6 +59,39 @@ class PlannerTest(unittest.TestCase):
         self.assertLessEqual(math.hypot(state.x - 20.0, state.y - 2.0),
                              self.planner.limits.goal_tolerance)
         self.assertLessEqual(state.forward_speed, self.planner.limits.stop_speed)
+
+    def test_replanning_unwinds_curvature_outside_speed_envelope(self):
+        state = vehicle(speed=12.0)
+        measured_curvature = 0.10
+        planner = RecedingHorizonPlanner(limits=PlannerLimits(
+            max_speed=30.0, max_acceleration=1.5, max_deceleration=2.5,
+            max_lateral_acceleration=6.0,
+        ))
+        result = planner.plan(
+            state, previous_curvature=measured_curvature, goal=(20.0, 3.0),
+            goal_speed=10.0,
+        )
+        self.assertIsNone(result.failure)
+        self.assertTrue(result.samples)
+        self.assertLess(abs(result.samples[0].curvature), abs(measured_curvature))
+        self.assertLessEqual(
+            abs(result.samples[0].curvature - measured_curvature),
+            planner.limits.max_curvature_rate * SAMPLE_PERIOD + 1e-9,
+        )
+
+    def test_lineup_planner_can_plan_above_mpc_speed_envelope(self):
+        planner = RecedingHorizonPlanner(limits=PlannerLimits(
+            max_speed=40.0, max_acceleration=1.5, max_deceleration=2.5,
+            max_lateral_acceleration=6.0,
+        ))
+        result = planner.plan(
+            vehicle(speed=36.2), goal=(100.0, 0.0), goal_speed=34.8,
+        )
+
+        self.assertIsNone(result.failure)
+        self.assertTrue(result.samples)
+        self.assertTrue(all(sample.target_speed <= 40.0 for sample in result.samples))
+        self.assertTrue(any(sample.target_speed > 30.0 for sample in result.samples))
 
     def test_reports_arrival_and_out_of_scope_states(self):
         self.assertTrue(self.planner.plan(vehicle(x=20.0, y=2.0)).arrived)

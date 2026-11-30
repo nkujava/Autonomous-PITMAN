@@ -22,7 +22,7 @@ contact_margin: 0.2        # m beyond touching that still counts as contact
 chase_distance: 5.0         # m from the line-up point: hand over to LINE_UP
 chase_hysteresis: 10.0      # m extra before LINE_UP hands back to CHASE
 chase_reenter_hold: 1.0     # s LINE_UP must stay that far back before CHASE
-chase_speed: 90.0           # m/s AI speed limit (~200 mph: effectively uncapped)
+chase_speed_margin: 2.0     # m/s above Lead speed while BeamNG chase AI is active
 chase_aggression: 1.0       # BeamNG AI aggression, 0..1
 chase_cooldown: 5.0         # s after a collision with Lead before CHASE may be re-entered
 

@@ -99,6 +99,14 @@ def summarize(samples: list[Sample], config: PitConfig) -> dict:
         "peak_yaw_rate_deg_s": math.degrees(max(abs(s.yaw_rate) for s in samples)),
         "peak_sideslip_deg": math.degrees(max(abs(s.sideslip) for s in samples)),
         "peak_cross_track_m": max(abs(s.cross_track) for s in samples),
+        "cross_track_overshoot_m": max(
+            0.0, max(-math.copysign(1.0, samples[0].cross_track) * s.cross_track for s in samples)
+        ),
+        "steering_travel": sum(abs(b.command.steering - a.command.steering)
+                               for a, b in zip(samples, samples[1:])),
+        "entry_speed_m_s": samples[0].forward_speed,
+        "min_speed_m_s": min(s.forward_speed for s in samples),
+        "final_speed_m_s": samples[-1].forward_speed,
         "peak_controller_ms": max(s.controller_ms for s in samples),
     }
 
@@ -164,6 +172,7 @@ def _track_waypoint(
 def run_recovery(
     bng: BeamNGpy, vehicle: Vehicle, config: PitConfig, *,
     track_path: bool = False, start_speed: float = START_SPEED,
+    smooth_recovery: bool = False,
 ) -> tuple[RecoveryLane, list[Sample], WaypointTrial | None]:
     """Run a timed single-car disturbance and recovery on a clear surface."""
     bng.control.pause()
@@ -192,6 +201,8 @@ def run_recovery(
         bng.control.step(STEPS_PER_TICK)
         state = _poll(vehicle)
         yaw.update(state)
+    if smooth_recovery:
+        controller = MPCRecoveryController(config, lane=lane, smooth_recovery=True)
     if track_path:
         controller.reset(previous_steering=PULSE_STEERING)
 
@@ -208,6 +219,7 @@ def run_recovery(
 def launch_trial(
     home: Path, *, headless: bool, output: Path,
     track_path: bool = False, start_speed: float = START_SPEED,
+    smooth_recovery: bool = False,
 ) -> dict:
     config = PitConfig()
     with socket.socket() as listener:
@@ -228,8 +240,10 @@ def launch_trial(
             print(f"Loading {LEVEL} with one {VEHICLE_MODEL}.", flush=True)
             bng.scenario.load(scenario, precompile_shaders=False)
             bng.scenario.start()
-            lane, samples, waypoint = run_recovery(bng, car, config, track_path=track_path,
-                                                   start_speed=start_speed)
+            lane, samples, waypoint = run_recovery(
+                bng, car, config, track_path=track_path, start_speed=start_speed,
+                smooth_recovery=smooth_recovery,
+            )
         finally:
             if bng.process is not None:
                 bng.close()
@@ -247,6 +261,7 @@ def launch_trial(
         }
     report = {
         "controller": "mpc",
+        "recovery_profile": "smooth" if smooth_recovery else "baseline",
         "level": LEVEL,
         "vehicle_part_config": VEHICLE_PART_CONFIG,
         "virtual_reference": asdict(lane),
@@ -268,14 +283,19 @@ def main() -> int:
     parser.add_argument("--headless", action="store_true", help="Run without a simulator window")
     parser.add_argument("--track-path", action="store_true", help="Track a fixed waypoint before the disturbance")
     parser.add_argument("--start-speed", type=float, default=START_SPEED, help="Requested launch speed in m/s")
+    parser.add_argument("--smooth-recovery", action="store_true",
+                        help="Try the smooth recovery profile in this single-car trial")
     parser.add_argument("--output", type=Path, help="Path for JSON telemetry")
     args = parser.parse_args()
     if not MIN_MODEL_SPEED <= args.start_speed <= MAX_MODEL_SPEED:
         parser.error(f"--start-speed must be within {MIN_MODEL_SPEED:g}–{MAX_MODEL_SPEED:g} m/s.")
     default_name = "mpc_dual_mode_trial.json" if args.track_path else "mpc_recovery_trial.json"
+    if args.smooth_recovery:
+        default_name = "mpc_smooth_recovery_trial.json"
     output = args.output or ROOT / "artifacts" / default_name
     summary = launch_trial(args.beamng_home.resolve(), headless=args.headless, output=output,
-                           track_path=args.track_path, start_speed=args.start_speed)
+                           track_path=args.track_path, start_speed=args.start_speed,
+                           smooth_recovery=args.smooth_recovery)
     print(json.dumps(summary, indent=2), flush=True)
     print(f"Telemetry: {output.resolve()}", flush=True)
     if not summary["stable_hold_at_end"]:

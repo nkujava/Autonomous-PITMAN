@@ -19,7 +19,7 @@ HORIZON_STEPS = 40
 
 @dataclass(frozen=True)
 class PlannerLimits:
-    """Limits for a low-speed waypoint test, in SI units."""
+    """Motion limits for waypoint planning, in SI units."""
 
     max_speed: float = 4.0
     max_acceleration: float = 1.0
@@ -145,7 +145,17 @@ class RecedingHorizonPlanner:
             lower = max(-allowed_curvature, curvature - curvature_step)
             upper = min(allowed_curvature, curvature + curvature_step)
             if lower > upper:
-                return None
+                # The measured car may enter a replan already above the
+                # curvature allowed at its current speed. Keep the steering
+                # slew limit, but only allow it to unwind toward the envelope.
+                if curvature > allowed_curvature:
+                    lower = max(-c.max_curvature, curvature - curvature_step)
+                    upper = min(c.max_curvature, curvature)
+                elif curvature < -allowed_curvature:
+                    lower = max(-c.max_curvature, curvature)
+                    upper = min(c.max_curvature, curvature + curvature_step)
+                if lower > upper:
+                    return None
             requested = 2.0 * turn_gain * math.sin(bearing) / max(distance, 1.0) if approaching else 0.0
             next_curvature = clamp(requested, lower, upper)
 

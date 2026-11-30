@@ -9,10 +9,12 @@ from controller.mpc_recovery import (
     CONTROL_PERIOD,
     HORIZON,
     MAX_MODEL_SPEED,
+    MIN_MODEL_SPEED,
     MAX_RECOVERY_THROTTLE,
     MAX_STEERING_STEP,
     MPCMode,
     MPCRecoveryController,
+    _prediction_model,
 )
 from controller.planner import PlannerLimits, RecedingHorizonPlanner, TrajectorySample
 from controller.recovery import RecoveryLane, get_recovery_controller
@@ -131,6 +133,25 @@ class MPCRecoveryTest(unittest.TestCase):
         self.assertAlmostEqual(solve.call_args.args[0][4], -8.0)
         self.assertGreater(self.mpc._max_path_accel, self.mpc._max_recovery_accel)
 
+    def test_path_tracking_uses_planner_speed_target_instead_of_lead_speed(self):
+        state = car(speed=8.0)
+        self.lead = car(speed=8.0)
+        path = tuple(
+            TrajectorySample(
+                i * CONTROL_PERIOD, i * 0.4, 0.0, 0.0, 0.0, 10.0,
+            )
+            for i in range(1, HORIZON + 1)
+        )
+        with patch.object(self.mpc, "_solve", return_value=(0.0, 0.0)) as solve:
+            self.mpc.command(
+                state, self.lead, road_heading=0.0, yaw_rate=0.0, lead_slow=False,
+                mode=MPCMode.PATH_TRACKING, path=path,
+            )
+
+        # Negative speed error means the planner asks the MPC to close the gap.
+        self.assertAlmostEqual(solve.call_args.args[0][4], -2.0)
+        self.assertAlmostEqual(solve.call_args.args[3][0, 4], 0.0)
+
     def test_planner_path_to_lineup_point_is_accepted_in_path_mode(self):
         pursuer = VehicleState(0.0, -10.0, -2.4, 10.0, 0.0, 1.0, 0.0)
         lead = VehicleState(0.0, 0.0, 0.0, 10.0, 0.0, 1.0, 0.0)
@@ -154,6 +175,59 @@ class MPCRecoveryTest(unittest.TestCase):
             mode=MPCMode.PATH_TRACKING, path=plan.samples,
         )
         self.assertIsNone(mpc.last_fallback_reason)
+
+    def test_planner_and_both_mpc_modes_accept_60_mph(self):
+        speed = 26.8  # 60 mph
+        pursuer = VehicleState(0.0, -10.0, -2.4, speed, 0.0, 1.0, 0.0)
+        lead = VehicleState(0.0, 0.0, 0.0, speed, 0.0, 1.0, 0.0)
+        machine = PitStateMachine(self.config)
+        planner = RecedingHorizonPlanner(
+            limits=PlannerLimits(
+                max_speed=MAX_MODEL_SPEED, max_acceleration=0.30, max_deceleration=1.6,
+            ),
+        )
+        plan = planner.plan(
+            pursuer, goal=machine.lineup_point(lead), goal_speed=lead.forward_speed,
+        )
+        self.assertTrue(plan.samples, plan.failure)
+        self.assertGreater(MAX_MODEL_SPEED, 20.0)
+        self.assertTrue(all(sample.target_speed <= MAX_MODEL_SPEED for sample in plan.samples))
+
+        mpc = MPCRecoveryController(
+            self.config, lane=RecoveryLane(0.0, 0.0, 0.0, half_width=6.0),
+        )
+        path_command = mpc.command(
+            pursuer, lead, road_heading=0.0, yaw_rate=0.0, lead_slow=False,
+            mode=MPCMode.PATH_TRACKING, path=plan.samples,
+        )
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertTrue(math.isfinite(path_command.steering))
+
+        mpc.reset()
+        recovery_command = mpc.command(
+            pursuer, lead, road_heading=0.0, yaw_rate=0.0, lead_slow=False,
+            mode=MPCMode.RECOVERY,
+        )
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertTrue(math.isfinite(recovery_command.steering))
+        self.assertEqual(mpc._model_speed, 26.0)
+
+    def test_prediction_model_uses_high_speed_vehicle_fit(self):
+        a, b = _prediction_model(24.0)
+
+        self.assertAlmostEqual(a[2, 2], 0.8141)
+        self.assertAlmostEqual(a[2, 3], -0.6796)
+        self.assertAlmostEqual(a[3, 3], 0.9618)
+        self.assertAlmostEqual(b[3, 0], -0.3118)
+
+    def test_speed_above_extended_model_envelope_reports_exact_bound(self):
+        speed = MAX_MODEL_SPEED + 0.1
+        command = self.command(car(speed=speed))
+
+        self.assertEqual(command.throttle, 0.0)
+        self.assertGreater(command.brake, 0.0)
+        self.assertIn(f"expected {MIN_MODEL_SPEED:.2f}-{MAX_MODEL_SPEED:.2f} m/s",
+                      self.mpc.last_fallback_reason)
 
     def test_path_mode_brakes_for_stale_reference(self):
         stale = tuple(TrajectorySample(1.0 + i * CONTROL_PERIOD, i, 0.0, 0.0, 0.0, 8.0)

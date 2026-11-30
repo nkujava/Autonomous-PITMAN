@@ -43,6 +43,7 @@ class RecoveryController(Protocol):
     def command(
         self, pursuer: VehicleState, lead: VehicleState, *,
         road_heading: float, yaw_rate: float, lead_slow: bool,
+        lane: RecoveryLane | None = None,
     ) -> Command:
         """Return the pursuer's driver inputs for this control tick."""
 
@@ -66,6 +67,7 @@ class PDRecoveryController:
     def command(
         self, pursuer: VehicleState, lead: VehicleState, *,
         road_heading: float, yaw_rate: float, lead_slow: bool,
+        lane: RecoveryLane | None = None,
     ) -> Command:
         c = self.config
         error = wrap_angle(pursuer.heading - road_heading)

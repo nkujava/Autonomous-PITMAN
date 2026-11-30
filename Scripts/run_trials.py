@@ -237,7 +237,9 @@ def find_beamng_home(override: Path | None) -> Path:
     raise ValueError("Set BNG_HOME or pass --beamng-home with the BeamNG.tech install path.")
 
 
-def run_trials(config: TrialConfig, home: Path, headless: bool) -> None:
+def run_trials(
+    config: TrialConfig, home: Path, headless: bool, *, exit_after_trials: bool = False,
+) -> None:
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
@@ -259,6 +261,8 @@ def run_trials(config: TrialConfig, home: Path, headless: bool) -> None:
             name = f"pitman_{config.scenario}"
             scenario_path = stage_scenario(user_folder, config, name)
             scenario = run_pipeline(beamng, config, name, scenario_path)
+            if exit_after_trials:
+                return
             if config.replay_on_reset:
                 print("Press R in BeamNG.tech to reset and replay the final trial.", flush=True)
             print("BeamNG.tech is still open. Press Ctrl+C in this terminal to close it.", flush=True)
@@ -285,6 +289,10 @@ def main() -> None:
     parser.add_argument("config", type=Path, help="YAML file, such as Configs/att_drive_forward.yaml")
     parser.add_argument("--beamng-home", type=Path, help="BeamNG.tech installation directory")
     parser.add_argument("--headless", action="store_true", help="Run without a simulator window")
+    parser.add_argument(
+        "--exit-after-trials", action="store_true",
+        help="Close BeamNG.tech after the configured trials instead of waiting for replay.",
+    )
     args = parser.parse_args()
 
     try:
@@ -293,7 +301,9 @@ def main() -> None:
     except (ValueError, OSError, yaml.YAMLError) as error:
         parser.error(str(error))
 
-    run_trials(config, home, args.headless)
+    run_trials(
+        config, home, args.headless, exit_after_trials=args.exit_after_trials,
+    )
 
 
 if __name__ == "__main__":
