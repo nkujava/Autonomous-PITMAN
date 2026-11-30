@@ -43,7 +43,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .control import Command, SpeedPI, clamp, wrap_angle
-from .recovery import DEFAULT_RECOVERY_CONTROLLER, get_recovery_controller, heading_hold_steering
+from .recovery import (
+    DEFAULT_RECOVERY_CONTROLLER, RecoveryLane, get_recovery_controller, heading_hold_steering,
+)
 
 
 class State(Enum):
@@ -272,6 +274,7 @@ class PitStateMachine:
     def __init__(
         self, config: PitConfig | None = None, *,
         recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
+        recovery_lane: RecoveryLane | None = None,
     ) -> None:
         self.config = config or PitConfig()
         if self.config.side not in (-1, 1):
@@ -290,7 +293,7 @@ class PitStateMachine:
         self._lead_slow = False           # RECOVER: Lead below the slow-speed threshold
         self._far_since = None            # time LINE_UP first fell past the CHASE distance
         self._lineup_speed = SpeedPI(self.config)
-        self._recovery = get_recovery_controller(recovery_controller)(self.config)
+        self._recovery = get_recovery_controller(recovery_controller, lane=recovery_lane)(self.config)
 
     # ------------------------------------------------------------------ helpers
 

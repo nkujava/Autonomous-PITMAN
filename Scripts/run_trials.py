@@ -8,6 +8,7 @@ import shutil
 import socket
 import sys
 from dataclasses import dataclass
+from math import radians
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import sleep
@@ -19,7 +20,7 @@ from beamngpy import BeamNGpy, Scenario
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # allow direct execution from Scripts/
 
-from controller.recovery import get_recovery_controller  # noqa: E402
+from controller.recovery import RecoveryLane, get_recovery_controller  # noqa: E402
 
 HOST = "127.0.0.1"
 PIPELINE = ["cleanup", "setup", "run"]
@@ -40,6 +41,7 @@ class TrialConfig:
     manual: bool | None = None
     manual_vehicle: str | None = None
     recovery_controller: str | None = None
+    recovery_lane: RecoveryLane | None = None
 
     @property
     def driven_vehicle(self) -> str:
@@ -73,6 +75,22 @@ def yes_no(key: str, value) -> bool:
     raise ValueError(f"{key} must be y or n.")
 
 
+def read_recovery_lane(data) -> RecoveryLane:
+    if not isinstance(data, dict) or data.keys() != {"origin", "heading_deg", "half_width"}:
+        raise ValueError("recovery_lane must contain origin, heading_deg, and half_width.")
+    origin = data["origin"]
+    if not isinstance(origin, list) or len(origin) != 2:
+        raise ValueError("recovery_lane.origin must be a list of two world coordinates.")
+    values = (*origin, data["heading_deg"], data["half_width"])
+    if any(type(value) not in (int, float) for value in values):
+        raise ValueError("recovery_lane values must be numbers.")
+    try:
+        x, y, heading, half_width = map(float, values)
+    except OverflowError as error:
+        raise ValueError("recovery_lane values must be finite.") from error
+    return RecoveryLane(x, y, radians(heading), half_width)
+
+
 def read_config(path: Path) -> TrialConfig:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
@@ -97,6 +115,7 @@ def read_config(path: Path) -> TrialConfig:
     recovery_controller = data.get("recovery_controller")
     if "recovery_controller" in data:
         get_recovery_controller(recovery_controller)
+    recovery_lane = read_recovery_lane(data["recovery_lane"]) if "recovery_lane" in data else None
     if "manuel" in data:
         raise ValueError("Unknown key 'manuel'; did you mean 'manual'?")
     manual = yes_no("manual", data["manual"]) if "manual" in data else None
@@ -116,7 +135,7 @@ def read_config(path: Path) -> TrialConfig:
         data["scenario"], data["trials"], data["pipeline"], data["level"],
         prefab, data["player_vehicle"], script, replay_on_reset=replay_on_reset,
         pit_config=pit_config, manual=manual, manual_vehicle=manual_vehicle,
-        recovery_controller=recovery_controller,
+        recovery_controller=recovery_controller, recovery_lane=recovery_lane,
     )
 
 
@@ -159,6 +178,8 @@ def run_scenario_script(
         print(f"  PIT config selected by trial config: {config.pit_config.name}", flush=True)
     if config.recovery_controller is not None:
         options["recovery_controller"] = config.recovery_controller
+    if config.recovery_lane is not None:
+        options["recovery_lane"] = config.recovery_lane
     if config.manual is not None:
         options["manual"] = config.manual
         print(f"  Manual mode: {'y' if config.manual else 'n'}; "

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
+from functools import partial
+from math import cos, isfinite, sin
 from typing import TYPE_CHECKING, Protocol
 
 from .control import Command, SpeedPI, clamp, wrap_angle
@@ -12,6 +15,25 @@ if TYPE_CHECKING:
 
 
 DEFAULT_RECOVERY_CONTROLLER = "pd"
+
+
+@dataclass(frozen=True)
+class RecoveryLane:
+    """Straight reference in world coordinates. Width is usable by the car center."""
+
+    x: float
+    y: float
+    heading: float
+    half_width: float
+
+    def __post_init__(self) -> None:
+        if not all(isfinite(v) for v in (self.x, self.y, self.heading, self.half_width)):
+            raise ValueError("Recovery lane values must be finite.")
+        if self.half_width <= 0.0:
+            raise ValueError("Recovery lane half_width must be positive.")
+
+    def cross_track_error(self, x: float, y: float) -> float:
+        return -(x - self.x) * sin(self.heading) + (y - self.y) * cos(self.heading)
 
 
 class RecoveryController(Protocol):
@@ -56,14 +78,25 @@ class PDRecoveryController:
         return Command(steering, min(throttle, c.recover_max_throttle), brake)
 
 
-def get_recovery_controller(name: str) -> Callable[[PitConfig], RecoveryController]:
+def _make_mpc(config: PitConfig, *, lane: RecoveryLane | None = None) -> RecoveryController:
+    from .mpc_recovery import MPCRecoveryController
+
+    return MPCRecoveryController(config, lane=lane)
+
+
+def get_recovery_controller(
+    name: str, *, lane: RecoveryLane | None = None,
+) -> Callable[[PitConfig], RecoveryController]:
     """Resolve a trial config's recovery controller name to its constructor."""
     if not isinstance(name, str) or name not in _CONTROLLERS:
         available = ", ".join(sorted(_CONTROLLERS))
         raise ValueError(f"Unknown recovery_controller {name!r}. Available: {available}.")
+    if name == "mpc" and lane is not None:
+        return partial(_make_mpc, lane=lane)
     return _CONTROLLERS[name]
 
 
 _CONTROLLERS: dict[str, Callable[[PitConfig], RecoveryController]] = {
     DEFAULT_RECOVERY_CONTROLLER: PDRecoveryController,
+    "mpc": _make_mpc,
 }

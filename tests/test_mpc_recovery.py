@@ -1,0 +1,89 @@
+"""Offline checks for the MPC recovery controller and its output limits."""
+
+import math
+import unittest
+from unittest.mock import patch
+
+from controller import PitConfig, PitStateMachine, State, VehicleState
+from controller.mpc_recovery import (
+    MAX_RECOVERY_THROTTLE,
+    MAX_STEERING_STEP,
+    MPCRecoveryController,
+)
+from controller.recovery import RecoveryLane, get_recovery_controller
+
+
+def car(*, speed=8.0, lateral_speed=0.0, y=0.0, heading=0.0):
+    hx, hy = math.cos(heading), math.sin(heading)
+    return VehicleState(0.0, 0.0, y, speed * hx - lateral_speed * hy,
+                        speed * hy + lateral_speed * hx, hx, hy)
+
+
+class MPCRecoveryTest(unittest.TestCase):
+    def setUp(self):
+        self.config = PitConfig()
+        self.lane = RecoveryLane(0.0, 0.0, 0.0, half_width=1.5)
+        self.mpc = get_recovery_controller("mpc", lane=self.lane)(self.config)
+        self.lead = car()
+
+    def command(self, state, *, yaw_rate=0.0, lead_slow=False):
+        return self.mpc.command(state, self.lead, road_heading=0.0,
+                                yaw_rate=yaw_rate, lead_slow=lead_slow)
+
+    def test_recovers_toward_lane_from_outside_soft_bounds(self):
+        previous = 0.0
+        for _ in range(8):
+            command = self.command(car(y=2.0))
+            self.assertGreater(command.steering, 0.0)
+            self.assertLessEqual(command.steering, self.config.max_steering)
+            self.assertLessEqual(abs(command.steering - previous), MAX_STEERING_STEP + 1e-9)
+            self.assertEqual(command.throttle, 0.0)
+            previous = command.steering
+
+    def test_light_throttle_only_when_settled(self):
+        stable = self.command(car())
+        self.assertGreater(stable.throttle, 0.0)
+        self.assertLessEqual(stable.throttle, MAX_RECOVERY_THROTTLE)
+        self.assertEqual(stable.brake, 0.0)
+        self.assertEqual(self.command(car(), yaw_rate=0.4).throttle, 0.0)
+        self.assertEqual(self.command(car(lateral_speed=1.2)).throttle, 0.0)
+        slow_lead = self.command(car(), lead_slow=True)
+        self.assertEqual(slow_lead.throttle, 0.0)
+        self.assertGreater(slow_lead.brake, 0.0)
+
+    def test_outside_model_range_uses_bounded_braking(self):
+        self.mpc = MPCRecoveryController(PitConfig(max_brake=0.2))
+        for state in (car(speed=2.0), car(lateral_speed=5.0), car(speed=float("nan"))):
+            with self.subTest(state=state):
+                command = self.command(state)
+                self.assertEqual(command.throttle, 0.0)
+                self.assertEqual(command.brake, 0.2)
+
+    def test_failed_or_late_solve_uses_fallback(self):
+        with patch.object(self.mpc, "_solve", side_effect=RuntimeError("solver failed")):
+            failed = self.command(car())
+        with patch("controller.mpc_recovery.perf_counter", side_effect=[0.0, 0.050]):
+            late = self.command(car())
+        self.assertEqual(failed, late)
+        self.assertEqual(late.throttle, 0.0)
+        self.assertEqual(late.brake, self.config.recover_brake)
+
+    def test_reset_reanchors_the_local_reference(self):
+        self.mpc = MPCRecoveryController(self.config)
+        self.assertAlmostEqual(self.command(car(y=10.0)).steering, 0.0)
+        self.assertGreater(self.command(car(y=11.0)).steering, 0.0)
+        self.mpc.reset()
+        self.assertAlmostEqual(self.command(car(y=11.0)).steering, 0.0)
+
+    def test_state_machine_uses_selected_mpc_in_recovery(self):
+        machine = PitStateMachine(recovery_controller="mpc", recovery_lane=self.lane)
+        machine._road_heading = 0.0
+        machine._go(State.RECOVER, 0.0, "recovery fixture")
+        command = machine.update(car(y=-2.0), self.lead)
+        self.assertEqual(machine.state, State.RECOVER)
+        self.assertLess(command.steering, 0.0)
+        self.assertEqual(command.throttle, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

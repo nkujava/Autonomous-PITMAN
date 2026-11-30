@@ -45,7 +45,7 @@ def make_run(start_lead_ai, lead_start_mph=None):
 
     def run(
         beamng, scenario, trial, pit_config=PIT_CONFIG, manual=False, reset_requested=None,
-        *, recovery_controller=DEFAULT_RECOVERY_CONTROLLER,
+        *, recovery_controller=DEFAULT_RECOVERY_CONTROLLER, recovery_lane=None,
     ):
         missing = {"lead", "pursue"}.difference(scenario.vehicles)
         if missing:
@@ -58,6 +58,7 @@ def make_run(start_lead_ai, lead_start_mph=None):
             launch_lead(lead)
             run_pit_trial(beamng, lead, pursuer, timeout=MANUAL_TIMEOUT_SECONDS,
                           pit_config=pit_config, recovery_controller=recovery_controller,
+                          recovery_lane=recovery_lane,
                           focus="lead", realtime=True,
                           abort=reset_requested)
         else:
@@ -66,6 +67,7 @@ def make_run(start_lead_ai, lead_start_mph=None):
             print("  pursue is now driven by the PIT controller.", flush=True)
             run_pit_trial(beamng, lead, pursuer, timeout=TIMEOUT_SECONDS,
                           pit_config=pit_config, recovery_controller=recovery_controller,
+                          recovery_lane=recovery_lane,
                           abort=reset_requested)
 
     return run
