@@ -1,0 +1,148 @@
+"""Offline receding-horizon planner for a single car and a fixed waypoint."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from itertools import product
+from typing import TYPE_CHECKING
+
+from .control import clamp, wrap_angle
+
+if TYPE_CHECKING:
+    from .pit_state_machine import VehicleState
+
+
+SAMPLE_PERIOD = 0.05
+HORIZON_STEPS = 40
+
+
+@dataclass(frozen=True)
+class PlannerLimits:
+    """Limits for a low-speed waypoint test, in SI units."""
+
+    max_speed: float = 4.0
+    max_acceleration: float = 1.0
+    max_deceleration: float = 1.8
+    max_curvature: float = 0.18
+    max_curvature_rate: float = 0.35
+    max_lateral_acceleration: float = 1.5
+    goal_tolerance: float = 0.40
+    stop_speed: float = 0.15
+
+    def __post_init__(self) -> None:
+        if any(not math.isfinite(value) or value <= 0 for value in vars(self).values()):
+            raise ValueError("All waypoint planner limits must be positive and finite.")
+        if self.stop_speed > self.max_speed:
+            raise ValueError("stop_speed must not exceed max_speed.")
+
+
+@dataclass(frozen=True)
+class TrajectorySample:
+    time: float
+    x: float
+    y: float
+    heading: float
+    curvature: float
+    target_speed: float
+
+
+@dataclass(frozen=True)
+class PlanResult:
+    samples: tuple[TrajectorySample, ...] = ()
+    arrived: bool = False
+    failure: str | None = None
+
+
+@dataclass(frozen=True)
+class RecedingHorizonPlanner:
+    """Plan a low-speed approach and stop at a fixed world-space waypoint."""
+
+    aim_x: float
+    aim_y: float
+    limits: PlannerLimits = PlannerLimits()
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.aim_x) or not math.isfinite(self.aim_y):
+            raise ValueError("The fixed waypoint must have finite coordinates.")
+
+    def plan(self, vehicle: VehicleState, *, previous_curvature: float = 0.0) -> PlanResult:
+        """Recompute a two-second preview from the latest measured vehicle state."""
+        c = self.limits
+        if (not all(math.isfinite(v) for v in (*vars(vehicle).values(), previous_curvature))
+                or not math.isclose(math.hypot(vehicle.hx, vehicle.hy), 1.0, abs_tol=1e-3)):
+            return PlanResult(failure="invalid measured vehicle state")
+
+        speed = vehicle.forward_speed
+        lateral = -vehicle.vx * vehicle.hy + vehicle.vy * vehicle.hx
+        if not 0.0 <= speed <= c.max_speed + 1e-8 or abs(lateral) > max(0.25, 0.15 * speed):
+            return PlanResult(failure="vehicle is outside the low-speed forward-motion model")
+        if abs(previous_curvature) > c.max_curvature + 1e-8:
+            return PlanResult(failure="previous curvature exceeds the configured limit")
+
+        dx, dy = self.aim_x - vehicle.x, self.aim_y - vehicle.y
+        distance = math.hypot(dx, dy)
+        if distance <= c.goal_tolerance and speed <= c.stop_speed:
+            return PlanResult(arrived=True)
+        if distance > c.goal_tolerance and dx * vehicle.hx + dy * vehicle.hy <= 0.0:
+            return PlanResult(failure="waypoint is behind the car for this forward-only test")
+
+        best_cost = math.inf
+        best = ()
+        for turn_gain, brake_fraction in product((0.8, 1.0, 1.2), (0.55, 0.75, 1.0)):
+            candidate = self._rollout(vehicle, previous_curvature, turn_gain, brake_fraction)
+            if candidate is not None and candidate[0] < best_cost:
+                best_cost, best = candidate
+        if not best:
+            return PlanResult(failure="no rollout satisfies the configured motion limits")
+        return PlanResult(samples=best)
+
+    def _rollout(
+        self, vehicle: VehicleState, curvature: float, turn_gain: float, brake_fraction: float,
+    ) -> tuple[float, tuple[TrajectorySample, ...]] | None:
+        c, dt = self.limits, SAMPLE_PERIOD
+        x, y, heading = vehicle.x, vehicle.y, vehicle.heading
+        speed = min(vehicle.forward_speed, c.max_speed)
+        curvature_step = c.max_curvature_rate * dt
+        samples = []
+        effort = 0.0
+
+        for step in range(1, HORIZON_STEPS + 1):
+            dx, dy = self.aim_x - x, self.aim_y - y
+            distance = math.hypot(dx, dy)
+            bearing = wrap_angle(math.atan2(dy, dx) - heading)
+            approaching = distance > c.goal_tolerance * 0.5 and abs(bearing) < math.pi * 0.5
+
+            # Respect both steering slew and the lateral acceleration limit at this speed.
+            allowed_curvature = min(c.max_curvature, c.max_lateral_acceleration / max(speed ** 2, 1e-6))
+            lower = max(-allowed_curvature, curvature - curvature_step)
+            upper = min(allowed_curvature, curvature + curvature_step)
+            if lower > upper:
+                return None
+            requested = 2.0 * turn_gain * math.sin(bearing) / max(distance, 1.0) if approaching else 0.0
+            next_curvature = clamp(requested, lower, upper)
+
+            # Start braking early enough to stop close to the waypoint.
+            remaining = max(0.0, distance - c.goal_tolerance * 0.5)
+            stop_limit = math.sqrt(2.0 * c.max_deceleration * brake_fraction * remaining)
+            turn_limit = math.sqrt(c.max_lateral_acceleration / max(abs(next_curvature), 1e-6))
+            desired = min(c.max_speed, stop_limit, turn_limit) if approaching else 0.0
+            next_speed = clamp(desired, max(0.0, speed - c.max_deceleration * dt),
+                               speed + c.max_acceleration * dt)
+
+            # Integrate the constant-curvature arc using average speed for the tick.
+            travel = 0.5 * (speed + next_speed) * dt
+            rotation = travel * next_curvature
+            chord_scale = 2.0 * math.sin(rotation * 0.5) / rotation if rotation else 1.0
+            x += travel * chord_scale * math.cos(heading + rotation * 0.5)
+            y += travel * chord_scale * math.sin(heading + rotation * 0.5)
+            heading = wrap_angle(heading + rotation)
+            effort += (next_curvature - curvature) ** 2 + 0.01 * (next_speed - speed) ** 2
+            speed, curvature = next_speed, next_curvature
+            samples.append(TrajectorySample(
+                vehicle.time + step * dt, x, y, heading, curvature, speed,
+            ))
+
+        distance = math.hypot(self.aim_x - x, self.aim_y - y)
+        overshoot = max(0.0, speed ** 2 / (2.0 * c.max_deceleration) - distance)
+        return distance + 3.0 * overshoot + effort, tuple(samples)

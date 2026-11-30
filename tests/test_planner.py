@@ -1,0 +1,69 @@
+"""Offline single-car tests for the fixed-waypoint receding-horizon planner."""
+
+import math
+import unittest
+
+from controller import VehicleState
+from controller.planner import HORIZON_STEPS, SAMPLE_PERIOD, RecedingHorizonPlanner
+
+
+def vehicle(*, time=0.0, x=0.0, y=0.0, heading=0.0, speed=0.0):
+    hx, hy = math.cos(heading), math.sin(heading)
+    return VehicleState(time, x, y, speed * hx, speed * hy, hx, hy)
+
+
+class PlannerTest(unittest.TestCase):
+    def setUp(self):
+        self.planner = RecedingHorizonPlanner(aim_x=20.0, aim_y=2.0)
+
+    def test_samples_hold_the_control_limits(self):
+        state = vehicle(time=3.0, speed=2.0)
+        result = self.planner.plan(state)
+        self.assertIsNone(result.failure)
+        self.assertEqual(len(result.samples), HORIZON_STEPS)
+        previous_speed, previous_curvature = state.forward_speed, 0.0
+        limits = self.planner.limits
+        for step, sample in enumerate(result.samples, 1):
+            self.assertAlmostEqual(sample.time, state.time + step * SAMPLE_PERIOD)
+            self.assertLessEqual(abs(sample.curvature), limits.max_curvature + 1e-9)
+            self.assertLessEqual(abs(sample.curvature - previous_curvature),
+                                 limits.max_curvature_rate * SAMPLE_PERIOD + 1e-9)
+            self.assertLessEqual(sample.target_speed, limits.max_speed + 1e-9)
+            self.assertLessEqual(sample.target_speed - previous_speed,
+                                 limits.max_acceleration * SAMPLE_PERIOD + 1e-9)
+            self.assertLessEqual(previous_speed - sample.target_speed,
+                                 limits.max_deceleration * SAMPLE_PERIOD + 1e-9)
+            self.assertLessEqual(sample.target_speed ** 2 * abs(sample.curvature),
+                                 limits.max_lateral_acceleration + 1e-9)
+            previous_speed, previous_curvature = sample.target_speed, sample.curvature
+
+    def test_replanning_recovers_from_a_measured_offset(self):
+        state = vehicle()
+        curvature = 0.0
+        for cycle in range(80):
+            result = self.planner.plan(state, previous_curvature=curvature)
+            self.assertIsNone(result.failure)
+            if result.arrived:
+                break
+            # Follow four ticks, then replan. Inject an offset into the measured state.
+            point = result.samples[3]
+            curvature = point.curvature
+            state = vehicle(time=point.time, x=point.x, y=point.y + (0.7 if cycle == 15 else 0.0),
+                            heading=point.heading, speed=point.target_speed)
+        else:
+            self.fail("The synthetic car did not stop within the waypoint tolerance.")
+        self.assertLessEqual(math.hypot(state.x - 20.0, state.y - 2.0),
+                             self.planner.limits.goal_tolerance)
+        self.assertLessEqual(state.forward_speed, self.planner.limits.stop_speed)
+
+    def test_reports_arrival_and_out_of_scope_states(self):
+        self.assertTrue(self.planner.plan(vehicle(x=20.0, y=2.0)).arrived)
+        for state in (vehicle(speed=9.0), vehicle(x=21.0, y=2.0), vehicle(x=float("nan"))):
+            with self.subTest(state=state):
+                result = self.planner.plan(state)
+                self.assertIsNotNone(result.failure)
+                self.assertEqual(result.samples, ())
+
+
+if __name__ == "__main__":
+    unittest.main()
