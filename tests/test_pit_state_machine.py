@@ -39,6 +39,20 @@ class LeadFrameTest(unittest.TestCase):
         self.assertAlmostEqual(longitudinal, -3.5)
         self.assertAlmostEqual(lateral, 2.4)
 
+    def test_lineup_point_tracks_lead_pose_and_configured_side(self):
+        config = PitConfig(side=-1, lineup_behind=4.0, lineup_lateral=2.0)
+        m = PitStateMachine(config)
+        lead = car(0, 10.0, 20.0, heading=0.0)
+        aim_x, aim_y = m.lineup_point(lead)
+        self.assertAlmostEqual(aim_x, 6.0)
+        self.assertAlmostEqual(aim_y, 22.0)
+        self.assertAlmostEqual(m.lineup_distance(car(0, aim_x, aim_y), lead), 0.0)
+
+        moved_lead = car(1, 10.0, 20.0, heading=math.pi / 2)
+        moved_x, moved_y = m.lineup_point(moved_lead)
+        self.assertAlmostEqual(moved_x, 8.0)
+        self.assertAlmostEqual(moved_y, 16.0)
+
     def test_line_up_steers_toward_configured_side(self):
         m = PitStateMachine()  # side = +1 (right)
         cmd = m.update(car(0, 0.0, -6.0), lead_at(0))  # ~3.5 m from line-up point

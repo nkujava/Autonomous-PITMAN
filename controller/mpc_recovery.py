@@ -214,6 +214,10 @@ class MPCRecoveryController:
             # An entry-pose reference supports stabilization without surveyed lane data.
             self._lane = RecoveryLane(pursuer.x, pursuer.y, road_heading, half_width=1.5)
         lane = self._lane
+        if mode == MPCMode.PATH_TRACKING and not lead_slow:
+            lane = RecoveryLane(
+                pursuer.x, pursuer.y, pursuer.heading, half_width=lane.half_width,
+            )
         cross_track = lane.cross_track_error(pursuer.x, pursuer.y)
         heading_error = wrap_angle(pursuer.heading - lane.heading)
         sideslip = abs(math.atan2(lateral_speed, speed))

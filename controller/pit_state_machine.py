@@ -308,11 +308,20 @@ class PitStateMachine:
         lateral = dx * lead.hy - dy * lead.hx   # right vector = (hy, -hx)
         return longitudinal, lateral
 
+    def lineup_point(self, lead: VehicleState) -> tuple[float, float]:
+        """Return the moving world-space point used as the line-up target."""
+        c = self.config
+        longitudinal = -c.lineup_behind
+        lateral = c.side * c.lineup_lateral
+        return (
+            lead.x + lead.hx * longitudinal + lead.hy * lateral,
+            lead.y + lead.hy * longitudinal - lead.hx * lateral,
+        )
+
     def lineup_distance(self, pursuer: VehicleState, lead: VehicleState) -> float:
         """Distance (m) from the Pursuer's centre to its line-up point beside Lead."""
-        c = self.config
-        longitudinal, lateral = self.lead_frame(pursuer, lead)
-        return math.hypot(longitudinal + c.lineup_behind, lateral - c.side * c.lineup_lateral)
+        aim_x, aim_y = self.lineup_point(lead)
+        return math.hypot(pursuer.x - aim_x, pursuer.y - aim_y)
 
     def chase_allowed(self, now: float) -> bool:
         """False until chase_cooldown s have passed since the last collision with Lead."""

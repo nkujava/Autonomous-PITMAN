@@ -66,6 +66,35 @@ class PlannerTest(unittest.TestCase):
                 self.assertIsNotNone(result.failure)
                 self.assertEqual(result.samples, ())
 
+    def test_replanning_accepts_a_dynamic_goal(self):
+        state = vehicle()
+        left_goal = self.planner.plan(state, goal=(20.0, 2.0))
+        right_goal = self.planner.plan(state, goal=(20.0, -2.0))
+        self.assertIsNone(left_goal.failure)
+        self.assertIsNone(right_goal.failure)
+        self.assertGreater(left_goal.samples[0].curvature, 0.0)
+        self.assertLess(right_goal.samples[0].curvature, 0.0)
+
+        invalid_goal = self.planner.plan(state, goal=(float("nan"), 2.0))
+        self.assertEqual(invalid_goal.failure, "invalid waypoint")
+
+    def test_planner_can_be_configured_for_dynamic_goals_only(self):
+        planner = RecedingHorizonPlanner(limits=self.planner.limits)
+        self.assertEqual(planner.plan(vehicle()).failure, "dynamic waypoint is required")
+        result = planner.plan(vehicle(), goal=(20.0, 2.0))
+        self.assertIsNone(result.failure)
+        self.assertTrue(result.samples)
+
+    def test_dynamic_goal_can_keep_a_nonzero_terminal_speed(self):
+        state = vehicle(x=20.0, y=2.0, speed=2.0)
+        result = self.planner.plan(state, goal=(20.0, 2.0), goal_speed=2.0)
+        self.assertIsNone(result.failure)
+        self.assertFalse(result.arrived)
+        self.assertTrue(all(sample.target_speed >= 2.0 for sample in result.samples))
+
+        invalid_speed = self.planner.plan(state, goal_speed=self.planner.limits.max_speed + 1.0)
+        self.assertEqual(invalid_speed.failure, "invalid goal speed")
+
     def test_synthetic_plant_arrives_with_and_without_drift(self):
         baseline = run_trial()
         disturbed = run_trial(sideways_offset=SIDEWAYS_OFFSET)

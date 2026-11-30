@@ -27,7 +27,9 @@ All tunable parameters are in `controller/configs/*.yaml`, with angles in degree
 
 Select the pursuer's recovery controller with `recovery_controller` in the scenario YAML under `Configs/`. `pd` is the default baseline and is implemented in [`controller/recovery.py`](controller/recovery.py).
 
-Set `recovery_controller: mpc` to use the [linear MPC prototype](controller/mpc_recovery.py). For a surveyed straight road segment, add an optional `recovery_lane` mapping with `origin: [x, y]` in world meters, `heading_deg` counterclockwise from world +x, and `half_width` in meters of usable space for the vehicle center. Without that mapping, MPC holds a straight reference anchored at the pursuer's recovery-entry position. This local reference does not represent measured road edges.
+Set `recovery_controller: mpc` to use the [linear MPC prototype](controller/mpc_recovery.py). In `LINE_UP`, the trial replans toward the moving line-up point beside Lead and passes the trajectory to MPC in `PATH_TRACKING` mode; `RECOVER` continues to use MPC's separate `RECOVERY` mode. The planner uses Lead's current forward speed as its target speed.
+
+For `RECOVER` on a surveyed straight road segment, add an optional `recovery_lane` mapping with `origin: [x, y]` in world meters, `heading_deg` counterclockwise from world +x, and `half_width` in meters of usable space for the vehicle center. Without that mapping, recovery MPC holds a straight reference anchored at the pursuer's recovery-entry position. This local reference does not represent measured road edges.
 
 The MPC uses provisional response coefficients. Calibrate steering, throttle, and braking against single-car BeamNG runs before interpreting results as lane recovery performance.
 

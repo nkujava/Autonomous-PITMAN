@@ -11,7 +11,7 @@ from time import sleep
 from typing import Callable
 
 from .config_loader import load_pit_overrides, resolve_config_path
-from .pit_state_machine import PitConfig, PitStateMachine, VehicleState
+from .pit_state_machine import PitConfig, PitStateMachine, State, VehicleState, YawRateEstimator
 from .recovery import DEFAULT_RECOVERY_CONTROLLER, RecoveryLane
 
 STEPS_PER_SECOND = 60
@@ -85,9 +85,26 @@ def run_pit_trial(
         config, recovery_controller=recovery_controller, recovery_lane=recovery_lane,
     )
     print(f"  Recovery controller: {recovery_controller}", flush=True)
+    lineup_mpc = None
+    lineup_planner = None
+    lineup_fallback_reason = None
     if recovery_controller == "mpc":
         reference = "configured lane" if recovery_lane is not None else "local entry reference"
         print(f"  MPC reference: {reference}", flush=True)
+        from .mpc_recovery import MAX_MODEL_SPEED, MPCMode, MPCRecoveryController
+        from .planner import PlannerLimits, RecedingHorizonPlanner
+
+        lineup_planner = RecedingHorizonPlanner(
+            limits=PlannerLimits(
+                max_speed=MAX_MODEL_SPEED, max_acceleration=0.30, max_deceleration=1.6,
+            ),
+        )
+        lineup_lane_width = max(config.chase_distance + 0.5, config.lineup_lateral + 0.5)
+        lineup_mpc = MPCRecoveryController(
+            config,
+            lane=RecoveryLane(0.0, 0.0, 0.0, half_width=lineup_lane_width),
+        )
+        print("  LINE_UP path tracking: MPC PATH_TRACKING; RECOVER mode unchanged.", flush=True)
     aborted = False
 
     beamng.vehicles.switch(focus or pursuer.vid)
@@ -116,6 +133,9 @@ def run_pit_trial(
         for vehicle in (lead, pursuer):
             vehicle.sensors.poll("state")
         start = pursuer.state["time"]
+        pursuer_yaw = YawRateEstimator()
+        pursuer_yaw.update(VehicleState.from_beamng(pursuer.state))
+        lineup_active = False
         printed = 0
         print(f"  t=  0.00s start in {machine.state.value}", flush=True)
 
@@ -130,8 +150,41 @@ def run_pit_trial(
                 lead_cmd = lead_step(lead.state)
                 if lead_cmd:
                     lead.control(**lead_cmd)
-            cmd = machine.update(VehicleState.from_beamng(pursuer.state),
-                                 VehicleState.from_beamng(lead.state))
+            pursuer_state = VehicleState.from_beamng(pursuer.state)
+            lead_state = VehicleState.from_beamng(lead.state)
+            yaw_rate = pursuer_yaw.update(pursuer_state)
+            cmd = machine.update(pursuer_state, lead_state)
+            if lineup_mpc is not None and lineup_planner is not None:
+                if machine.state is State.LINE_UP:
+                    lineup_active = True
+                    goal_speed = min(max(lead_state.forward_speed, 0.0),
+                                     lineup_planner.limits.max_speed)
+                    plan = lineup_planner.plan(
+                        pursuer_state,
+                        previous_curvature=yaw_rate / max(pursuer_state.forward_speed, 1.0),
+                        goal=machine.lineup_point(lead_state),
+                        goal_speed=goal_speed,
+                    )
+                    if plan.samples:
+                        mpc_command = lineup_mpc.command(
+                            pursuer_state, lead_state, road_heading=lead_state.heading,
+                            yaw_rate=yaw_rate, lead_slow=False, mode=MPCMode.PATH_TRACKING,
+                            path=plan.samples,
+                        )
+                        reason = lineup_mpc.last_fallback_reason
+                        if reason == "outside the MPC model envelope":
+                            reason = f"{reason}; using state-machine line-up control"
+                        else:
+                            cmd = mpc_command
+                    else:
+                        reason = f"planner: {plan.failure or 'no trajectory'}"
+                    if reason != lineup_fallback_reason and reason is not None:
+                        print(f"  LINE_UP path tracking fallback: {reason}", flush=True)
+                    lineup_fallback_reason = reason
+                elif lineup_active:
+                    lineup_mpc.reset()
+                    lineup_active = False
+                    lineup_fallback_reason = None
             if cmd.ai_chase and not ai_active:
                 hand_to_ai()
                 ai_active = True
