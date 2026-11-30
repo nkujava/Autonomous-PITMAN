@@ -10,6 +10,6 @@ prefab: jv_hw_1.prefab.json
 player_vehicle: pursue
 script: pit.py
 pit_config: default     # parameter file in controller/configs/
-recovery_controller: pd
+recovery_controller: mpc
 manual: y                  # y = you drive manual_vehicle yourself, n = BeamNG AI drives lead
 manual_vehicle: lead       # the car you drive when manual: y

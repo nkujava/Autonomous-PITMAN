@@ -6,10 +6,14 @@ from unittest.mock import patch
 
 from controller import PitConfig, PitStateMachine, State, VehicleState
 from controller.mpc_recovery import (
+    CONTROL_PERIOD,
+    HORIZON,
     MAX_RECOVERY_THROTTLE,
     MAX_STEERING_STEP,
+    MPCMode,
     MPCRecoveryController,
 )
+from controller.planner import TrajectorySample
 from controller.recovery import RecoveryLane, get_recovery_controller
 
 
@@ -42,6 +46,7 @@ class MPCRecoveryTest(unittest.TestCase):
 
     def test_light_throttle_only_when_settled(self):
         stable = self.command(car())
+        self.assertIsNone(self.mpc.last_fallback_reason)
         self.assertGreater(stable.throttle, 0.0)
         self.assertLessEqual(stable.throttle, MAX_RECOVERY_THROTTLE)
         self.assertEqual(stable.brake, 0.0)
@@ -62,11 +67,14 @@ class MPCRecoveryTest(unittest.TestCase):
     def test_failed_or_late_solve_uses_fallback(self):
         with patch.object(self.mpc, "_solve", side_effect=RuntimeError("solver failed")):
             failed = self.command(car())
+        self.assertEqual(self.mpc.last_fallback_reason, "no timely solver result")
         with patch("controller.mpc_recovery.perf_counter", side_effect=[0.0, 0.050]):
             late = self.command(car())
         self.assertEqual(failed, late)
         self.assertEqual(late.throttle, 0.0)
         self.assertEqual(late.brake, self.config.recover_brake)
+        self.command(car())
+        self.assertIsNone(self.mpc.last_fallback_reason)
 
     def test_reset_reanchors_the_local_reference(self):
         self.mpc = MPCRecoveryController(self.config)
@@ -83,6 +91,29 @@ class MPCRecoveryTest(unittest.TestCase):
         self.assertEqual(machine.state, State.RECOVER)
         self.assertLess(command.steering, 0.0)
         self.assertEqual(command.throttle, 0.0)
+
+    def test_path_mode_tracks_offset_and_speed_then_recovery_ignores_path(self):
+        path = tuple(TrajectorySample(i * CONTROL_PERIOD, 0.4 * i, 0.6, 0.0, 0.0, 7.0)
+                     for i in range(1, HORIZON + 1))
+        tracking = self.mpc.command(car(), self.lead, road_heading=0.0, yaw_rate=0.0,
+                                    lead_slow=False, mode=MPCMode.PATH_TRACKING, path=path)
+        self.assertIsNone(self.mpc.last_fallback_reason)
+        self.assertLess(tracking.steering, 0.0)
+        self.assertGreater(tracking.brake, 0.0)
+        self.mpc.reset()
+        recovery = self.mpc.command(car(), self.lead, road_heading=0.0, yaw_rate=0.0,
+                                    lead_slow=False, mode=MPCMode.RECOVERY, path=path)
+        self.assertAlmostEqual(recovery.steering, 0.0)
+        self.assertGreater(recovery.throttle, 0.0)
+
+    def test_path_mode_brakes_for_stale_reference(self):
+        stale = tuple(TrajectorySample(1.0 + i * CONTROL_PERIOD, i, 0.0, 0.0, 0.0, 8.0)
+                      for i in range(1, HORIZON + 1))
+        command = self.mpc.command(car(), self.lead, road_heading=0.0, yaw_rate=0.0,
+                                   lead_slow=False, mode=MPCMode.PATH_TRACKING, path=stale)
+        self.assertEqual(command.throttle, 0.0)
+        self.assertGreater(command.brake, 0.0)
+        self.assertEqual(self.mpc.last_fallback_reason, "missing, stale, or infeasible path reference")
 
 
 if __name__ == "__main__":
