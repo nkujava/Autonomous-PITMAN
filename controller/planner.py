@@ -17,6 +17,11 @@ SAMPLE_PERIOD = 0.05
 HORIZON_STEPS = 40
 
 
+def recoverable_lateral_speed_limit(forward_speed: float) -> float:
+    """Return the lateral-speed bound used to accept planner states."""
+    return max(0.25, 0.15 * forward_speed)
+
+
 @dataclass(frozen=True)
 class PlannerLimits:
     """Motion limits for waypoint planning, in SI units."""
@@ -95,7 +100,7 @@ class RecedingHorizonPlanner:
             return PlanResult(
                 failure=f"forward speed {speed:.2f} m/s outside [0, {c.max_speed:.2f}] m/s",
             )
-        max_lateral_speed = max(0.25, 0.15 * speed)
+        max_lateral_speed = recoverable_lateral_speed_limit(speed)
         if abs(lateral) > max_lateral_speed:
             return PlanResult(
                 failure=(f"lateral speed {lateral:.2f} m/s exceeds "

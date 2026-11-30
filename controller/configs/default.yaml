@@ -30,6 +30,14 @@ lineup_max_slip: 12         # deg predicted sideslip limit before LINE_UP recove
 lineup_max_yaw_rate: 65     # deg/s predicted yaw limit; matches MPC's model envelope
 lineup_slip_hold_time: 0.15 # s predicted slip/yaw must persist before RECOVER
 
+# --- LINE_UP: lateral-speed planner fallback --------------------------------
+lineup_stabilization_hard_lateral_speed: 5.0 # m/s minimum hard-abort threshold
+lineup_stabilization_max_steering: 0.18
+lineup_stabilization_max_brake: 0.25
+lineup_stabilization_exit_fraction: 0.8
+lineup_stabilization_hold_time: 0.15 # s below exit threshold before resuming LINE_UP
+lineup_stabilization_timeout: 1.0 # s outside planner bound before RECOVER
+
 # --- LINE_UP: closing in ----------------------------------------------------
 lookahead: 8.0             # m pure-pursuit look-ahead
 lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
@@ -44,7 +52,7 @@ steer_gain: 1.2            # steering per rad of pure-pursuit angle
 max_steering: 0.5
 
 # --- LINE_UP -> PIT entry tolerances ----------------------------------------
-speed_tolerance: 2.5        # m/s
+speed_tolerance: 2.5        # m/s half-width of the LINE_UP speed window and PIT-entry tolerance
 longitudinal_tolerance: 1.5 # m
 lateral_tolerance: 0.9      # m
 heading_tolerance: 12       # deg

@@ -133,6 +133,12 @@ class PitConfig:
     lineup_max_slip: float = math.radians(12)
     lineup_max_yaw_rate: float = math.radians(65)
     lineup_slip_hold_time: float = 0.15  # s predicted slip/yaw must persist before RECOVER
+    lineup_stabilization_hard_lateral_speed: float = 5.0  # m/s minimum hard-abort threshold
+    lineup_stabilization_max_steering: float = 0.18
+    lineup_stabilization_max_brake: float = 0.25
+    lineup_stabilization_exit_fraction: float = 0.8
+    lineup_stabilization_hold_time: float = 0.15  # s below exit threshold before resuming LINE_UP
+    lineup_stabilization_timeout: float = 1.0  # s outside planner bound before RECOVER
     lookahead: float = 8.0             # m pure-pursuit look-ahead along the offset line
     lineup_lookahead_time: float = 0.75  # s minimum preview time for high-speed LINE_UP steering
     max_closing_speed: float = 8.0     # m/s max speed difference while closing the gap
@@ -287,6 +293,24 @@ class PitStateMachine:
         self.config = config or PitConfig()
         if self.config.side not in (-1, 1):
             raise ValueError("PitConfig.side must be +1 (right) or -1 (left).")
+        if (not math.isfinite(self.config.lineup_stabilization_hard_lateral_speed)
+                or self.config.lineup_stabilization_hard_lateral_speed <= 0.0):
+            raise ValueError("lineup_stabilization_hard_lateral_speed must be positive and finite.")
+        if not 0.0 <= self.config.lineup_stabilization_max_steering <= 1.0:
+            raise ValueError("lineup_stabilization_max_steering must be in [0, 1].")
+        if not 0.0 <= self.config.lineup_stabilization_max_brake <= 1.0:
+            raise ValueError("lineup_stabilization_max_brake must be in [0, 1].")
+        if not 0.0 < self.config.lineup_stabilization_exit_fraction < 1.0:
+            raise ValueError("lineup_stabilization_exit_fraction must be in (0, 1).")
+        if (not math.isfinite(self.config.lineup_stabilization_hold_time)
+                or self.config.lineup_stabilization_hold_time < 0.0):
+            raise ValueError("lineup_stabilization_hold_time must be finite and non-negative.")
+        if (not math.isfinite(self.config.lineup_stabilization_timeout)
+                or self.config.lineup_stabilization_timeout <= 0.0):
+            raise ValueError("lineup_stabilization_timeout must be positive and finite.")
+        if (not math.isfinite(self.config.speed_tolerance)
+                or self.config.speed_tolerance < 0.0):
+            raise ValueError("speed_tolerance must be finite and non-negative.")
         self.state = State.CHASE
         self.transitions: list[Transition] = []
         self.pit_attempts = 0
@@ -302,6 +326,10 @@ class PitStateMachine:
         self._lead_slow = False           # RECOVER: Lead below the slow-speed threshold
         self._far_since = None            # time LINE_UP first fell past the CHASE distance
         self._lineup_slip_since = None
+        self._lineup_stabilizing = False
+        self._lineup_stabilization_since = None
+        self._lineup_stabilization_recovered_since = None
+        self._lineup_stabilization_commanded = False
         self._lineup_staging = True
         self._lineup_speed = SpeedPI(self.config)
         self._recovery = get_recovery_controller(recovery_controller, lane=recovery_lane)(self.config)
@@ -378,6 +406,16 @@ class PitStateMachine:
         """Current approach phase: reach the safe rear-side point or match speed beside Lead."""
         return "rear-side staging" if self._lineup_staging else "speed matching"
 
+    @property
+    def lineup_stabilizing(self) -> bool:
+        """Whether LINE_UP is currently using its lateral-stability-only fallback."""
+        return self._lineup_stabilizing
+
+    @property
+    def lineup_stabilization_commanded(self) -> bool:
+        """Whether this update produced a stability-only LINE_UP command."""
+        return self._lineup_stabilization_commanded
+
     def lineup_distance(self, pursuer: VehicleState, lead: VehicleState) -> float:
         """Distance (m) from the Pursuer's centre to its line-up point beside Lead."""
         aim_x, aim_y = self.lineup_point(lead)
@@ -427,9 +465,98 @@ class PitStateMachine:
         self._timer_start = None
         self._lineup_speed.reset()
         self._lineup_slip_since = None
+        self._lineup_stabilizing = False
+        self._lineup_stabilization_since = None
+        self._lineup_stabilization_recovered_since = None
         self._lineup_staging = target is State.LINE_UP
         if target is State.RECOVER:
             self._recovery.reset()
+
+    def _lineup_stabilization_command(
+        self, pursuer: VehicleState, lateral_speed: float,
+    ) -> Command:
+        c = self.config
+        steering = clamp(
+            0.08 * lateral_speed,
+            -c.lineup_stabilization_max_steering,
+            c.lineup_stabilization_max_steering,
+        )
+        brake = c.lineup_stabilization_max_brake if pursuer.forward_speed > 2.0 else 0.0
+        return Command(steering=steering, throttle=0.0, brake=brake)
+
+    def _update_lineup_stabilization(
+        self, pursuer: VehicleState, lead: VehicleState, now: float,
+        recoverable_limit: float,
+    ) -> Command | None:
+        c = self.config
+        lateral_speed = -pursuer.vx * pursuer.hy + pursuer.vy * pursuer.hx
+        hard_limit = max(
+            c.lineup_stabilization_hard_lateral_speed,
+            1.25 * recoverable_limit,
+        )
+        if abs(lateral_speed) > hard_limit:
+            if self._road_heading is None:
+                self._road_heading = lead.heading
+            self._go(
+                State.RECOVER, now,
+                f"line-up lateral hard limit exceeded: lateral_speed={lateral_speed:+.2f} "
+                f"m/s; hard_threshold={hard_limit:.2f} m/s; response=RECOVER",
+            )
+            return None
+
+        if not self._lineup_stabilizing:
+            if abs(lateral_speed) <= recoverable_limit:
+                return None
+            self._lineup_stabilizing = True
+            self._lineup_stabilization_since = now
+            self._lineup_stabilization_recovered_since = None
+            self._lineup_speed.reset()
+            self._lineup_slip_since = None
+            self._timer_start = None
+            command = self._lineup_stabilization_command(pursuer, lateral_speed)
+            self.transitions.append(Transition(
+                now, State.LINE_UP, State.LINE_UP,
+                f"temporary stability-only response: lateral_speed={lateral_speed:+.2f} "
+                f"m/s; recoverable_threshold={recoverable_limit:.2f} m/s; "
+                f"response=steering {command.steering:+.2f}, throttle 0.00, "
+                f"brake {command.brake:.2f}",
+            ))
+            return command
+
+        stabilization_since = self._lineup_stabilization_since
+        if stabilization_since is None:
+            raise RuntimeError("LINE_UP stabilization timer is missing.")
+        if abs(lateral_speed) <= recoverable_limit * c.lineup_stabilization_exit_fraction:
+            if self._lineup_stabilization_recovered_since is None:
+                self._lineup_stabilization_recovered_since = now
+            elif (now - self._lineup_stabilization_recovered_since
+                  >= c.lineup_stabilization_hold_time):
+                command = self._lineup_stabilization_command(pursuer, lateral_speed)
+                self._lineup_stabilizing = False
+                self._lineup_stabilization_since = None
+                self._lineup_stabilization_recovered_since = None
+                self.transitions.append(Transition(
+                    now, State.LINE_UP, State.LINE_UP,
+                    f"stability-only response complete: lateral_speed={lateral_speed:+.2f} "
+                    f"m/s; recoverable_threshold={recoverable_limit:.2f} m/s; "
+                    "response=resume LINE_UP after this tick",
+                ))
+                return command
+        else:
+            self._lineup_stabilization_recovered_since = None
+
+        if (abs(lateral_speed) > recoverable_limit
+                and now - stabilization_since >= c.lineup_stabilization_timeout):
+            if self._road_heading is None:
+                self._road_heading = lead.heading
+            self._go(
+                State.RECOVER, now,
+                f"line-up stabilization failed: lateral_speed={lateral_speed:+.2f} m/s "
+                f"remains above recoverable_threshold={recoverable_limit:.2f} m/s after "
+                f"{now - stabilization_since:.2f} s; response=RECOVER",
+            )
+            return None
+        return self._lineup_stabilization_command(pursuer, lateral_speed)
 
     def _held(self, condition: bool, now: float, duration: float) -> bool:
         """True once ``condition`` has been continuously true for ``duration`` s."""
@@ -494,9 +621,11 @@ class PitStateMachine:
     def update(
         self, pursuer: VehicleState, lead: VehicleState, *,
         road_lane: RecoveryLane | None = None,
+        lineup_lateral_speed_limit: float | None = None,
     ) -> Command:
         c = self.config
         now = pursuer.time
+        self._lineup_stabilization_commanded = False
         if road_lane is not None:
             self._road_lane = road_lane
             self._road_heading = road_lane.heading
@@ -529,6 +658,16 @@ class PitStateMachine:
             if distance > c.chase_distance or not handoff_ready:
                 return Command(ai_chase=True)
             self._go(State.LINE_UP, now, f"{distance:.1f} m from line-up point; approach geometry ready")
+
+        if self.state is State.LINE_UP and lineup_lateral_speed_limit is not None:
+            stabilization_command = self._update_lineup_stabilization(
+                pursuer, lead, now, lineup_lateral_speed_limit,
+            )
+            if stabilization_command is not None:
+                self._lineup_stabilization_commanded = True
+                return stabilization_command
+            if self.state is State.RECOVER:
+                in_state = 0.0
 
         if self.state is State.LINE_UP:
             if self._lineup_staging and self._lineup_stage_reached(longitudinal, lateral):
@@ -580,9 +719,18 @@ class PitStateMachine:
                     self.contact_made = False
                     self._go(State.PIT, now, f"aligned (attempt {self.pit_attempts})")
                 else:
-                    throttle, brake = self._lineup_speed.command(
-                        pursuer.forward_speed, self.lineup_target_speed(pursuer, lead),
-                    )
+                    target_speed = self.lineup_target_speed(pursuer, lead)
+                    speed_error = target_speed - pursuer.forward_speed
+                    if abs(speed_error) <= c.speed_tolerance:
+                        self._lineup_speed.reset()
+                        throttle, brake = 0.0, 0.0
+                    else:
+                        speed_boundary = target_speed - math.copysign(
+                            c.speed_tolerance, speed_error,
+                        )
+                        throttle, brake = self._lineup_speed.command(
+                            pursuer.forward_speed, speed_boundary,
+                        )
                     steering = self._track_offset_line(
                         pursuer, lead, c.side * c.lineup_lateral,
                         self.lineup_lookahead(pursuer), c.max_steering,

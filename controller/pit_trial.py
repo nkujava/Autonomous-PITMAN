@@ -171,7 +171,9 @@ def run_pit_trial(
             MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MIN_MODEL_SPEED,
             MPCMode, MPCRecoveryController,
         )
-        from .planner import PlannerLimits, RecedingHorizonPlanner
+        from .planner import (
+            PlannerLimits, RecedingHorizonPlanner, recoverable_lateral_speed_limit,
+        )
 
         if lineup_mpc_max_speed is not None and (
             not isfinite(lineup_mpc_max_speed)
@@ -314,7 +316,20 @@ def run_pit_trial(
                           flush=True)
                     road_reference_warning = False
             yaw_rate = pursuer_yaw.update(pursuer_state)
-            cmd = machine.update(pursuer_state, lead_state, road_lane=road_lane)
+            lineup_lateral_speed_limit = None
+            if (lineup_planner is not None
+                    and machine.state in (State.CHASE, State.LINE_UP)
+                    and (machine.lineup_stabilizing or (
+                        0.0 <= pursuer_state.forward_speed
+                        <= lineup_planner.limits.max_speed + 1e-8
+                    ))):
+                lineup_lateral_speed_limit = recoverable_lateral_speed_limit(
+                    pursuer_state.forward_speed,
+                )
+            cmd = machine.update(
+                pursuer_state, lead_state, road_lane=road_lane,
+                lineup_lateral_speed_limit=lineup_lateral_speed_limit,
+            )
             if machine.state is State.LINE_UP:
                 phase = machine.lineup_phase
                 if phase != lineup_phase:
@@ -338,35 +353,46 @@ def run_pit_trial(
             if lineup_mpc is not None and lineup_planner is not None:
                 if machine.state is State.LINE_UP:
                     lineup_active = True
-                    goal_speed = min(
-                        machine.lineup_target_speed(pursuer_state, lead_state),
-                        lineup_goal_speed_limit,
-                    )
-                    plan = lineup_planner.plan(
-                        pursuer_state,
-                        previous_curvature=yaw_rate / max(pursuer_state.forward_speed, 1.0),
-                        goal=machine.lineup_planner_goal(
-                            pursuer_state, lead_state, min_lookahead=config.lookahead,
-                        ),
-                        goal_speed=goal_speed,
-                    )
-                    if plan.samples:
-                        mpc_command = lineup_mpc.command(
-                            pursuer_state, lead_state, road_heading=lead_state.heading,
-                            yaw_rate=yaw_rate, lead_slow=False, mode=MPCMode.PATH_TRACKING,
-                            path=plan.samples,
+                    if machine.lineup_stabilization_commanded:
+                        lateral_speed = (
+                            -pursuer_state.vx * pursuer_state.hy
+                            + pursuer_state.vy * pursuer_state.hx
                         )
-                        reason = lineup_mpc.last_fallback_reason
-                        if reason is not None:
-                            reason = f"{reason}; using state-machine line-up control"
-                            mpc_fallback_route = "state-machine LINE_UP command"
-                        else:
-                            cmd = mpc_command
+                        mpc_fallback = (
+                            f"lateral speed {lateral_speed:+.2f} m/s; "
+                            "temporary stability-only LINE_UP response"
+                        )
+                        mpc_fallback_route = "bounded steering, no throttle, limited braking"
                     else:
-                        reason = f"planner: {plan.failure or 'no trajectory'}"
-                        mpc_fallback_route = "state-machine LINE_UP command"
+                        goal_speed = min(
+                            machine.lineup_target_speed(pursuer_state, lead_state),
+                            lineup_goal_speed_limit,
+                        )
+                        plan = lineup_planner.plan(
+                            pursuer_state,
+                            previous_curvature=yaw_rate / max(pursuer_state.forward_speed, 1.0),
+                            goal=machine.lineup_planner_goal(
+                                pursuer_state, lead_state, min_lookahead=config.lookahead,
+                            ),
+                            goal_speed=goal_speed,
+                        )
+                        if plan.samples:
+                            mpc_command = lineup_mpc.command(
+                                pursuer_state, lead_state, road_heading=lead_state.heading,
+                                yaw_rate=yaw_rate, lead_slow=False, mode=MPCMode.PATH_TRACKING,
+                                path=plan.samples,
+                            )
+                            reason = lineup_mpc.last_fallback_reason
+                            if reason is not None:
+                                reason = f"{reason}; using state-machine line-up control"
+                                mpc_fallback_route = "state-machine LINE_UP command"
+                            else:
+                                cmd = mpc_command
+                        else:
+                            reason = f"planner: {plan.failure or 'no trajectory'}"
+                            mpc_fallback_route = "state-machine LINE_UP command"
+                        mpc_fallback = reason
                     mpc_mode = MPCMode.PATH_TRACKING.value
-                    mpc_fallback = reason
                 elif lineup_active:
                     lineup_mpc.reset()
                     lineup_active = False

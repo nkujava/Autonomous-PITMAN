@@ -97,6 +97,39 @@ class LeadFrameTest(unittest.TestCase):
         self.assertAlmostEqual(machine.lineup_target_speed(aligned, lead), 2.0)
         self.assertAlmostEqual(machine.lineup_target_speed(ahead, lead), 2.0)
 
+    def test_line_up_speed_control_uses_configured_window(self):
+        config = PitConfig(speed_tolerance=1.0)
+        lead = lead_at(0.0)
+
+        within_window = PitStateMachine(config)
+        within_window._go(State.LINE_UP, 0.0, "speed-window fixture")
+        within_window._lineup_staging = False
+        command = within_window.update(
+            car(0.0, config.lineup_lateral, -config.lineup_behind, speed=SPEED + 0.5),
+            lead,
+        )
+        self.assertEqual((command.throttle, command.brake), (0.0, 0.0))
+
+        above_window = PitStateMachine(config)
+        above_window._go(State.LINE_UP, 0.0, "speed-window fixture")
+        above_window._lineup_staging = False
+        command = above_window.update(
+            car(0.0, config.lineup_lateral, -config.lineup_behind, speed=SPEED + 2.0),
+            lead,
+        )
+        self.assertEqual(command.throttle, 0.0)
+        self.assertGreater(command.brake, 0.0)
+
+        below_window = PitStateMachine(config)
+        below_window._go(State.LINE_UP, 0.0, "speed-window fixture")
+        below_window._lineup_staging = False
+        command = below_window.update(
+            car(0.0, config.lineup_lateral, -config.lineup_behind, speed=SPEED - 2.0),
+            lead,
+        )
+        self.assertGreater(command.throttle, 0.0)
+        self.assertEqual(command.brake, 0.0)
+
     def test_lineup_lookahead_grows_with_speed_and_softens_staging_turn(self):
         config = PitConfig(side=1, lineup_lookahead_time=0.75)
         machine = PitStateMachine(config)
@@ -399,6 +432,27 @@ class TransitionTest(unittest.TestCase):
         self.assertIs(machine.state, State.PIT)
         self.assertEqual(machine.pit_attempts, 1)
 
+    def test_line_up_enters_pit_inside_speed_and_moving_waypoint_tolerances(self):
+        c = PitConfig(
+            speed_tolerance=1.5, longitudinal_tolerance=1.0,
+            lateral_tolerance=0.9, entry_hold_time=0.2,
+        )
+        machine = PitStateMachine(c)
+        machine._go(State.LINE_UP, 0.0, "tolerance-window fixture")
+        machine._lineup_staging = False
+
+        for t in (0.0, 0.05, 0.10, 0.15, 0.20):
+            lead = lead_at(t)
+            pursuer = car(
+                t, c.lineup_lateral + 0.2,
+                SPEED * t - c.lineup_behind + 0.5,
+                speed=SPEED + 0.75,
+            )
+            machine.update(pursuer, lead)
+
+        self.assertIs(machine.state, State.PIT)
+        self.assertEqual(machine.pit_attempts, 1)
+
     def test_line_up_returns_to_chase_only_past_hysteresis(self):
         c = self.machine.config
         behind = lambda gap: (lambda t: car(t, c.lineup_lateral,  # noqa: E731
@@ -456,6 +510,133 @@ class TransitionTest(unittest.TestCase):
         machine.update(pursuer(0.40, 3.0), lead_at(0.40, speed=15.0))
         self.assertIs(machine.state, State.RECOVER)
         self.assertIn("line-up loss of control", machine.transitions[-1].reason)
+
+    def test_planner_lateral_rejection_uses_bounded_stabilization_and_recovers(self):
+        config = PitConfig(lineup_stabilization_hold_time=0.15)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "lateral stabilization fixture")
+        machine._lineup_staging = False
+
+        def pursuer(t, lateral_speed):
+            return VehicleState(
+                t, config.lineup_lateral, SPEED * t - config.lineup_behind,
+                -lateral_speed, SPEED, 0.0, 1.0,
+            )
+
+        command = machine.update(
+            pursuer(0.0, 1.2), lead_at(0.0), lineup_lateral_speed_limit=1.0,
+        )
+        self.assertIs(machine.state, State.LINE_UP)
+        self.assertTrue(machine.lineup_stabilizing)
+        self.assertTrue(machine.lineup_stabilization_commanded)
+        self.assertEqual(command.throttle, 0.0)
+        self.assertGreater(command.brake, 0.0)
+        self.assertAlmostEqual(command.steering, 0.08 * 1.2)
+        self.assertLessEqual(command.brake, config.lineup_stabilization_max_brake)
+        self.assertLessEqual(abs(command.steering), config.lineup_stabilization_max_steering)
+        start_reason = machine.transitions[-1].reason
+        self.assertIn("temporary stability-only", start_reason)
+        self.assertIn("lateral_speed=+1.20", start_reason)
+        self.assertIn("recoverable_threshold=1.00", start_reason)
+        self.assertIn("throttle 0.00", start_reason)
+
+        for t in (0.05, 0.10, 0.20):
+            command = machine.update(
+                pursuer(t, 0.7), lead_at(t), lineup_lateral_speed_limit=1.0,
+            )
+            self.assertEqual(command.throttle, 0.0)
+        self.assertIs(machine.state, State.LINE_UP)
+        self.assertFalse(machine.lineup_stabilizing)
+        self.assertIn("response complete", machine.transitions[-1].reason)
+        self.assertIn("resume LINE_UP", machine.transitions[-1].reason)
+
+    def test_lateral_stabilization_coasts_without_throttle_at_low_speed(self):
+        config = PitConfig()
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "low-speed lateral stabilization fixture")
+        pursuer = VehicleState(
+            0.0, config.lineup_lateral, -config.lineup_behind,
+            -0.4, 1.0, 0.0, 1.0,
+        )
+
+        command = machine.update(
+            pursuer, lead_at(0.0, speed=1.0), lineup_lateral_speed_limit=0.25,
+        )
+
+        self.assertTrue(machine.lineup_stabilization_commanded)
+        self.assertEqual(command.throttle, 0.0)
+        self.assertEqual(command.brake, 0.0)
+
+    def test_planner_lateral_rejection_aborts_at_hard_safety_limit(self):
+        config = PitConfig(lineup_stabilization_hard_lateral_speed=5.0)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "hard lateral limit fixture")
+        pursuer = VehicleState(
+            0.0, config.lineup_lateral, -config.lineup_behind,
+            -7.6, 40.0, 0.0, 1.0,
+        )
+
+        machine.update(pursuer, lead_at(0.0), lineup_lateral_speed_limit=6.0)
+
+        self.assertIs(machine.state, State.RECOVER)
+        reason = machine.transitions[-1].reason
+        self.assertIn("hard limit exceeded", reason)
+        self.assertIn("lateral_speed=+7.60", reason)
+        self.assertIn("hard_threshold=7.50", reason)
+        self.assertIn("response=RECOVER", reason)
+        self.assertFalse(machine.lineup_stabilization_commanded)
+
+    def test_lateral_threshold_chatter_does_not_toggle_stabilization(self):
+        config = PitConfig(lineup_stabilization_hold_time=0.15)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "threshold chatter fixture")
+        machine._lineup_staging = False
+
+        def update(t, lateral_speed):
+            pursuer = VehicleState(
+                t, config.lineup_lateral, SPEED * t - config.lineup_behind,
+                -lateral_speed, SPEED, 0.0, 1.0,
+            )
+            return machine.update(
+                pursuer, lead_at(t), lineup_lateral_speed_limit=1.0,
+            )
+
+        for t, lateral_speed in (
+            (0.00, 1.05), (0.05, 0.95), (0.10, 1.02),
+            (0.15, 0.97), (0.20, 1.01),
+        ):
+            command = update(t, lateral_speed)
+            self.assertEqual(command.throttle, 0.0)
+            self.assertTrue(machine.lineup_stabilizing)
+            self.assertTrue(machine.lineup_stabilization_commanded)
+            self.assertIs(machine.state, State.LINE_UP)
+        self.assertEqual(
+            sum("temporary stability-only" in transition.reason
+                for transition in machine.transitions),
+            1,
+        )
+        self.assertFalse(any("response complete" in transition.reason
+                            for transition in machine.transitions))
+
+    def test_lateral_stabilization_timeout_transitions_to_recover(self):
+        config = PitConfig(lineup_stabilization_timeout=0.2)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "lateral timeout fixture")
+
+        def update(t):
+            pursuer = VehicleState(
+                t, config.lineup_lateral, SPEED * t - config.lineup_behind,
+                -1.2, SPEED, 0.0, 1.0,
+            )
+            machine.update(pursuer, lead_at(t), lineup_lateral_speed_limit=1.0)
+
+        update(0.0)
+        update(0.1)
+        update(0.2)
+        self.assertIs(machine.state, State.RECOVER)
+        self.assertIn("stabilization failed", machine.transitions[-1].reason)
+        self.assertIn("recoverable_threshold=1.00", machine.transitions[-1].reason)
+        self.assertIn("response=RECOVER", machine.transitions[-1].reason)
 
     def test_alignment_must_hold_before_pit(self):
         self.machine._go(State.LINE_UP, 0.0, "alignment fixture")
