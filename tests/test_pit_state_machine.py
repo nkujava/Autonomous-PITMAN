@@ -53,6 +53,17 @@ class LeadFrameTest(unittest.TestCase):
         self.assertAlmostEqual(moved_x, 8.0)
         self.assertAlmostEqual(moved_y, 16.0)
 
+    def test_left_side_pit_steers_toward_left_flank(self):
+        machine = PitStateMachine(PitConfig(side=-1))
+        machine._go(State.PIT, 0.0, "left-side PIT fixture")
+        machine._road_heading = math.pi / 2
+        pursuer = car(0.05, 0.0, -4.0)
+        lead = lead_at(0.05)
+
+        command = machine.update(pursuer, lead)
+
+        self.assertLess(command.steering, 0.0)
+
     def test_line_up_steers_toward_configured_side(self):
         m = PitStateMachine()  # side = +1 (right)
         cmd = m.update(car(0, 0.0, -6.0), lead_at(0))  # ~3.5 m from line-up point

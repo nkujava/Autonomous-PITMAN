@@ -29,6 +29,14 @@ class ConfigFileTest(unittest.TestCase):
         self.assertAlmostEqual(load_pit_overrides("default")["lineup_max_slip"],
                                math.radians(12))
 
+    def test_left_side_variant_changes_only_the_side(self):
+        overrides = load_pit_overrides("left_side")
+        self.assertEqual(overrides, {"side": -1})
+        config = PitConfig.for_vehicles(4.3, 1.8, 5.3, 2.0, **overrides)
+        self.assertEqual(config.side, -1)
+        self.assertAlmostEqual(config.lineup_lateral, 1.9 + config.lineup_gap)
+        self.assertAlmostEqual(config.pit_lateral, 1.9 - config.pit_depth)
+
     def test_every_config_file_loads(self):
         for path in CONFIG_DIR.glob("*.yaml"):
             PitConfig.for_vehicles(4.3, 1.8, 5.3, 2.0, **load_pit_overrides(path))

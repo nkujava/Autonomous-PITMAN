@@ -25,6 +25,8 @@ py -V:3.12 -m unittest discover tests          # offline tests, no simulator nee
 
 All tunable parameters are in `controller/configs/*.yaml`, with angles in degrees. `pit_trial.py` runs the simulator loop.
 
+The Johnson Valley trial configs select `pit_config: left_side`, which sets `side: -1` for both LINE_UP and the PIT approach. To return to the right-side approach, change `pit_config` to `default`.
+
 Select the pursuer's recovery controller with `recovery_controller` in the scenario YAML under `Configs/`. `pd` is the default baseline and is implemented in [`controller/recovery.py`](controller/recovery.py).
 
 Set `recovery_controller: mpc` to use the [linear MPC prototype](controller/mpc_recovery.py). In `LINE_UP`, the trial replans toward the moving line-up point beside Lead and passes the trajectory to MPC in `PATH_TRACKING` mode. Sustained predicted sideslip or yaw beyond the configured `lineup_max_slip` / `lineup_max_yaw_rate` limits transitions to `RECOVER`; a transient must persist for `lineup_slip_hold_time`. Recovery MPC targets Lead's forward speed within its 6–20 m/s model range, and uses a separate, higher acceleration cap for path tracking. If recovery speed falls below the MPC model's lower bound, it coasts while unstable and applies bounded throttle once stable enough to accelerate.

@@ -9,7 +9,7 @@ level: johnson_valley
 prefab: jv_hw_2.prefab.json
 player_vehicle: pursue
 script: pit.py
-pit_config: default     # parameter file in controller/configs/
+pit_config: left_side   # parameter file in controller/configs/
 recovery_controller: mpc
 manual: n                 # y = you drive manual_vehicle yourself, n = BeamNG AI drives lead
 manual_vehicle: lead       # the car you drive when manual: y
