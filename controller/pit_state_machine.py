@@ -718,6 +718,7 @@ class PitStateMachine:
                     self.pit_attempts += 1
                     self.contact_made = False
                     self._go(State.PIT, now, f"aligned (attempt {self.pit_attempts})")
+                    in_state = 0.0
                 else:
                     target_speed = self.lineup_target_speed(pursuer, lead)
                     speed_error = target_speed - pursuer.forward_speed

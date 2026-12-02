@@ -432,6 +432,25 @@ class TransitionTest(unittest.TestCase):
         self.assertIs(machine.state, State.PIT)
         self.assertEqual(machine.pit_attempts, 1)
 
+    def test_pit_timeout_starts_when_line_up_transitions_to_pit(self):
+        config = PitConfig(pit_timeout=1.0, entry_hold_time=0.2)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "long line-up fixture")
+        machine._lineup_staging = False
+
+        for t in (2.0, 2.05, 2.10, 2.15, 2.20, 2.25):
+            pursuer = car(
+                t, config.lineup_lateral, SPEED * t - config.lineup_behind,
+            )
+            command = machine.update(pursuer, lead_at(t))
+            if machine.state is State.PIT:
+                break
+
+        self.assertIs(machine.state, State.PIT)
+        self.assertEqual(machine.transitions[-1].target, State.PIT)
+        self.assertGreater(command.throttle, 0.0)
+        self.assertLess(command.throttle, config.pit_max_throttle)
+
     def test_line_up_enters_pit_inside_speed_and_moving_waypoint_tolerances(self):
         c = PitConfig(
             speed_tolerance=1.5, longitudinal_tolerance=1.0,
