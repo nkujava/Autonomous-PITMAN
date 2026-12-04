@@ -53,11 +53,11 @@ def _prediction_model(model_speed: float = MODEL_SPEED) -> tuple[np.ndarray, np.
     """Euler-discretize steering and acceleration response at ``model_speed``."""
     # State: lane offset, heading error, lateral speed, yaw rate, speed error.
     dynamics = np.array([
-        [0.0, model_speed, 1.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0, 1.0, 0.0],
-        [0.0, 0.0, -3.2, -1.5, 0.0],
-        [0.0, 0.0, 0.25, -4.0, 0.0],
-        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, model_speed, 1.0, 0.0, 0.0], #cross track
+        [0.0, 0.0, 0.0, 1.0, 0.0], #heading error
+        [0.0, 0.0, -3.2, -1.5, 0.0], #lateral speed
+        [0.0, 0.0, 0.25, -4.0, 0.0], #yaw rate
+        [0.0, 0.0, 0.0, 0.0, 0.0], #speed error 
     ])
     # Prototype gains. Positive BeamNG steering turns right, opposite positive yaw.
     inputs = np.array([[0.0, 0.0], [0.0, 0.0], [-1.2, 0.0], [-2.2, 0.0], [0.0, 1.0]])
