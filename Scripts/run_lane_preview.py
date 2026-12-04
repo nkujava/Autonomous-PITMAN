@@ -107,7 +107,7 @@ def sample_pose(
     return frames
 
 
-def run_probe(bng: BeamNGpy, car: Vehicle, home: Path) -> dict:
+def load_surveyed_road(bng: BeamNGpy) -> tuple[RoadStrip, float, str, dict]:
     network = bng.scenario.get_road_network(include_edges=False, drivable_only=True)
     for road_id, meta in network.items():
         if str(meta.get("persistentId", "")).strip("{}").lower() == ROAD_ID:
@@ -120,6 +120,11 @@ def run_probe(bng: BeamNGpy, car: Vehicle, home: Path) -> dict:
     anchor = road.project(ANCHOR)
     if anchor is None or anchor < PREVIEW_METERS or anchor + PREVIEW_METERS >= road.length:
         raise RuntimeError("The live road does not contain the surveyed 60 m strip.")
+    return road, anchor, road_id, meta
+
+
+def run_probe(bng: BeamNGpy, car: Vehicle, home: Path) -> dict:
+    road, anchor, road_id, meta = load_surveyed_road(bng)
     paint_measurements = verify_paint(home, road, anchor)
 
     bng.control.pause()

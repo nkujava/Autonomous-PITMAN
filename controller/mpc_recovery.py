@@ -122,6 +122,7 @@ class MPCRecoveryController:
         self._lane = self._configured_lane
         self._previous = np.array([clamp(previous_steering, -self._max_steering, self._max_steering), 0.0])
         self.last_fallback_reason: str | None = None
+        self.last_used_recovery_path = False
         self._entry_speed: float | None = None
         self._stable_since: float | None = None
         self._clear_steering_hold()
@@ -197,12 +198,20 @@ class MPCRecoveryController:
     def _solve(
         self, state: np.ndarray, half_width: float, max_accel: float,
         reference: np.ndarray | None, steering_step: float = MAX_STEERING_STEP,
+        road_bounds: Sequence[tuple[float, float]] | None = None,
     ) -> np.ndarray | None:
         """Update measured-state terms and return the first feasible command."""
         q_inputs = self._state_cost @ state + self._previous_cost @ self._previous
         if reference is not None:
+            if self._smooth_recovery:
+                reference = np.column_stack((reference, np.zeros(HORIZON)))
             q_inputs += self._reference_cost @ reference.ravel()
-        q = np.concatenate((q_inputs, np.zeros(HORIZON)))
+        edge_penalty = np.zeros(HORIZON)
+        lower_edge, upper_edge = -half_width, half_width
+        if road_bounds is not None:
+            lower_edge, upper_edge = np.asarray(road_bounds).T
+            edge_penalty[np.isfinite(upper_edge)] = 200.0
+        q = np.concatenate((q_inputs, edge_penalty))
         drift = self._lane_state @ state
         steer_change = np.zeros(HORIZON)
         steer_change[0] = self._previous[0]
@@ -214,7 +223,7 @@ class MPCRecoveryController:
         upper = np.concatenate((
             np.tile([self._max_steering, max_accel], HORIZON),
             np.full(HORIZON, np.inf), steer_change + steering_step,
-            half_width - drift, half_width + drift,
+            upper_edge - drift, drift - lower_edge,
         ))
         started = perf_counter()
         self._solver.update(q=q, l=lower, u=upper)
@@ -295,6 +304,7 @@ class MPCRecoveryController:
     def _path_reference(
         path: Sequence[TrajectorySample] | None, lane: RecoveryLane,
         now: float, target_speed: float, max_speed: float = MAX_MODEL_SPEED,
+        road_bounds: Sequence[tuple[float, float]] | None = None,
     ) -> np.ndarray | None:
         """Project the next 20 fresh samples into the fixed prediction frame."""
         if path is None or len(path) < HORIZON or not math.isfinite(now):
@@ -310,7 +320,8 @@ class MPCRecoveryController:
             lateral = lane.cross_track_error(sample.x, sample.y)
             heading = wrap_angle(sample.heading - lane.heading)
             yaw = sample.curvature * sample.target_speed
-            if (not math.isfinite(lateral) or abs(lateral) > lane.half_width
+            lower, upper = road_bounds[i - 1] if road_bounds is not None else (-lane.half_width, lane.half_width)
+            if (not math.isfinite(lateral) or not lower <= lateral <= upper
                     or abs(heading) > MAX_MODEL_HEADING_ERROR
                     or abs(yaw) > MAX_MODEL_YAW_RATE):
                 return None
@@ -323,8 +334,11 @@ class MPCRecoveryController:
         mode: MPCMode = MPCMode.RECOVERY,
         path: Sequence[TrajectorySample] | None = None,
         lane: RecoveryLane | None = None,
+        road_bounds: Sequence[tuple[float, float]] | None = None,
+        recovery_offset: float | None = None,
     ) -> Command:
         """Track a time-aligned path or stabilize independently of that path."""
+        self.last_used_recovery_path = False
         speed = pursuer.forward_speed
         lateral_speed = -pursuer.vx * pursuer.hy + pursuer.vy * pursuer.hx
         lead_speed = lead.forward_speed
@@ -344,12 +358,18 @@ class MPCRecoveryController:
         smooth = self._smooth_recovery
         if smooth and mode != MPCMode.RECOVERY:
             return self._fallback(lead_slow, "single-car smooth profile requires recovery mode")
-        if mode == MPCMode.RECOVERY and lane is not None:
+        road_aware = mode == MPCMode.RECOVERY and lane is not None and road_bounds is not None
+        if road_aware:
+            if len(road_bounds) != HORIZON or any(not lower <= upper for lower, upper in road_bounds):
+                return self._fallback(lead_slow, "invalid recovery road bounds", steering_step=steering_step)
+        else:
+            road_bounds = None
+        if mode == MPCMode.RECOVERY and lane is not None and not road_aware:
             self._lane = lane
-        if self._lane is None:
+        if self._lane is None and not road_aware:
             # An entry-pose reference supports stabilization without surveyed lane data.
             self._lane = RecoveryLane(pursuer.x, pursuer.y, road_heading, half_width=1.5)
-        lane = self._lane
+        lane = lane if road_aware else self._lane
         if mode == MPCMode.PATH_TRACKING and not lead_slow:
             lane = RecoveryLane(
                 pursuer.x, pursuer.y, pursuer.heading, half_width=lane.half_width,
@@ -426,6 +446,7 @@ class MPCRecoveryController:
                                  min(MAX_MODEL_SPEED, self._entry_speed + SMOOTH_SPEED_DEADBAND))
 
         reference = None
+        recovery_path_valid = False
         if mode == MPCMode.PATH_TRACKING and not lead_slow:
             reference = self._path_reference(
                 path, lane, pursuer.time, target_speed, mode_max_speed,
@@ -435,6 +456,14 @@ class MPCRecoveryController:
                     lead_slow, "missing, stale, or infeasible path reference",
                     steering_step=steering_step,
                 )
+        elif road_aware:
+            reference = self._path_reference(
+                path, lane, pursuer.time, target_speed, mode_max_speed, road_bounds,
+            )
+            recovery_path_valid = reference is not None
+            if reference is None:
+                offset = cross_track if recovery_offset is None else recovery_offset
+                reference = np.tile((offset, 0.0, 0.0, 0.0, 0.0), (HORIZON, 1))
 
         target_heading, target_yaw = (
             (reference[0, 1], reference[0, 3]) if reference is not None else (0.0, 0.0)
@@ -459,7 +488,7 @@ class MPCRecoveryController:
             state.append(self._previous[0])
         try:
             result = self._solve(
-                np.array(state), lane.half_width, max_accel, reference, steering_step,
+                np.array(state), lane.half_width, max_accel, reference, steering_step, road_bounds,
             )
         except (osqp.OSQPException, ValueError, RuntimeError):
             result = None
@@ -468,13 +497,20 @@ class MPCRecoveryController:
                 lead_slow, "no timely solver result", steering_step=steering_step,
             )
         self.last_fallback_reason = None
+        self.last_used_recovery_path = recovery_path_valid
         requested_steering = float(result[0])
-        if mode == MPCMode.RECOVERY:
+        right_lane_has_room = (
+            road_aware and recovery_offset is not None
+            and all(lower + 0.3 <= cross_track <= upper - 0.3 for lower, upper in road_bounds)
+        )
+        if mode == MPCMode.RECOVERY and (not road_aware or right_lane_has_room):
             requested_steering = self._recovery_steering(
-                requested_steering, pursuer.time, cross_track=cross_track,
+                requested_steering, pursuer.time, cross_track=cross_track - (recovery_offset or 0.0),
                 half_width=lane.half_width, heading_error=heading_error,
                 yaw_rate=yaw_rate, sideslip=sideslip,
             )
+        elif road_aware:
+            self._clear_steering_hold()
         steering = self._steering(requested_steering, steering_step)
         accel = clamp(float(result[1]), self._min_accel, max_accel)
         self._previous[:] = steering, accel

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import product
 from typing import TYPE_CHECKING
@@ -77,9 +78,13 @@ class RecedingHorizonPlanner:
     def plan(
         self, vehicle: VehicleState, *, previous_curvature: float = 0.0,
         goal: tuple[float, float] | None = None, goal_speed: float = 0.0,
+        horizon_steps: int = HORIZON_STEPS,
+        within_bounds: Callable[[TrajectorySample], bool] | None = None,
     ) -> PlanResult:
         """Recompute a preview toward ``goal`` and approach it at ``goal_speed``."""
         c = self.limits
+        if not 1 <= horizon_steps <= HORIZON_STEPS:
+            return PlanResult(failure="invalid prediction horizon")
         if goal is None:
             if self.aim_x is None or self.aim_y is None:
                 return PlanResult(failure="dynamic waypoint is required")
@@ -121,16 +126,20 @@ class RecedingHorizonPlanner:
         for turn_gain, brake_fraction in product((0.8, 1.0, 1.2), (0.55, 0.75, 1.0)):
             candidate = self._rollout(
                 vehicle, previous_curvature, turn_gain, brake_fraction, aim_x, aim_y, goal_speed,
+                horizon_steps, within_bounds,
             )
             if candidate is not None and candidate[0] < best_cost:
                 best_cost, best = candidate
         if not best:
+            if within_bounds is not None:
+                return PlanResult(failure="no rollout satisfies motion and road limits")
             return PlanResult(failure="no rollout satisfies the configured motion limits")
         return PlanResult(samples=best)
 
     def _rollout(
         self, vehicle: VehicleState, curvature: float, turn_gain: float, brake_fraction: float,
         aim_x: float, aim_y: float, goal_speed: float,
+        horizon_steps: int, within_bounds: Callable[[TrajectorySample], bool] | None,
     ) -> tuple[float, tuple[TrajectorySample, ...]] | None:
         c, dt = self.limits, SAMPLE_PERIOD
         x, y, heading = vehicle.x, vehicle.y, vehicle.heading
@@ -139,7 +148,7 @@ class RecedingHorizonPlanner:
         samples = []
         effort = 0.0
 
-        for step in range(1, HORIZON_STEPS + 1):
+        for step in range(1, horizon_steps + 1):
             dx, dy = aim_x - x, aim_y - y
             distance = math.hypot(dx, dy)
             bearing = wrap_angle(math.atan2(dy, dx) - heading)
@@ -183,9 +192,12 @@ class RecedingHorizonPlanner:
             heading = wrap_angle(heading + rotation)
             effort += (next_curvature - curvature) ** 2 + 0.01 * (next_speed - speed) ** 2
             speed, curvature = next_speed, next_curvature
-            samples.append(TrajectorySample(
+            sample = TrajectorySample(
                 vehicle.time + step * dt, x, y, heading, curvature, speed,
-            ))
+            )
+            if within_bounds is not None and not within_bounds(sample):
+                return None
+            samples.append(sample)
 
         distance = math.hypot(aim_x - x, aim_y - y)
         overshoot = max(
