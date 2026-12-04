@@ -18,7 +18,7 @@ return second
 """
 
 
-def run(beamng, scenario, trial):
+def run(beamng, scenario, trial, *, speed_limit_mph=SPEED_LIMIT_MPH):
     """Start Lead's route to Southern Highway and leave Pursue under player control."""
     missing = {"lead", "pursue"}.difference(scenario.vehicles)
     if missing:
@@ -33,9 +33,10 @@ def run(beamng, scenario, trial):
     lead.set_shift_mode("arcade")
     lead.ai.drive_using_waypoints(
         [waypoint],
-        route_speed=SPEED_LIMIT_MPH * METRES_PER_SECOND_PER_MPH,
+        route_speed=speed_limit_mph * METRES_PER_SECOND_PER_MPH,
         route_speed_mode="limit",
         drive_in_lane=True,
         avoid_cars=True,
     )
-    print(f"  Player vehicle: pursue. Lead is driving to Southern Highway ({waypoint}) at up to {SPEED_LIMIT_MPH} mph.", flush=True)
+    print(f"  Player vehicle: pursue. Lead is driving to Southern Highway ({waypoint}) "
+          f"at up to {speed_limit_mph:g} mph.", flush=True)

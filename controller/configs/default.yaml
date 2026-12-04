@@ -22,12 +22,25 @@ contact_margin: 0.2        # m beyond touching that still counts as contact
 chase_distance: 5.0         # m from the line-up point: hand over to LINE_UP
 chase_hysteresis: 10.0      # m extra before LINE_UP hands back to CHASE
 chase_reenter_hold: 1.0     # s LINE_UP must stay that far back before CHASE
-chase_speed: 90.0           # m/s AI speed limit (~200 mph: effectively uncapped)
+chase_speed_margin: 2.0     # m/s above Lead speed while BeamNG chase AI is active
 chase_aggression: 1.0       # BeamNG AI aggression, 0..1
 chase_cooldown: 5.0         # s after a collision with Lead before CHASE may be re-entered
 
+lineup_max_slip: 12         # deg predicted sideslip limit before LINE_UP recovery
+lineup_max_yaw_rate: 65     # deg/s predicted yaw limit; matches MPC's model envelope
+lineup_slip_hold_time: 0.15 # s predicted slip/yaw must persist before RECOVER
+
+# --- LINE_UP: lateral-speed planner fallback --------------------------------
+lineup_stabilization_hard_lateral_speed: 5.0 # m/s minimum hard-abort threshold
+lineup_stabilization_max_steering: 0.18
+lineup_stabilization_max_brake: 0.25
+lineup_stabilization_exit_fraction: 0.8
+lineup_stabilization_hold_time: 0.15 # s below exit threshold before resuming LINE_UP
+lineup_stabilization_timeout: 1.0 # s outside planner bound before RECOVER
+
 # --- LINE_UP: closing in ----------------------------------------------------
 lookahead: 8.0             # m pure-pursuit look-ahead
+lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
 max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
 gap_gain: 2.0              # (m/s) per m of longitudinal gap error
 max_throttle: 1.0
@@ -39,7 +52,7 @@ steer_gain: 1.2            # steering per rad of pure-pursuit angle
 max_steering: 0.5
 
 # --- LINE_UP -> PIT entry tolerances ----------------------------------------
-speed_tolerance: 2.5        # m/s
+speed_tolerance: 2.5        # m/s half-width of the LINE_UP speed window and PIT-entry tolerance
 longitudinal_tolerance: 1.5 # m
 lateral_tolerance: 0.9      # m
 heading_tolerance: 12       # deg

@@ -1,0 +1,3824 @@
+{
+  "controller": "mpc",
+  "level": "tech_ground",
+  "vehicle_part_config": "vehicles/etk800/854_police_A.pc",
+  "virtual_reference": {
+    "x": 0.0018191259550803807,
+    "y": -6.681645140051842,
+    "heading": -1.5708315047343444,
+    "half_width": 3.0
+  },
+  "settings": {
+    "requested_start_speed_m_s": 16.0,
+    "pulse_steering": 0.18,
+    "pulse_duration_s": 0.4,
+    "sample_period_s": 0.05
+  },
+  "summary": {
+    "disturbed_at_handoff": true,
+    "first_stable_hold_s": null,
+    "stable_hold_at_end": false,
+    "mpc_ticks": 100,
+    "fallback_ticks_by_reason": {},
+    "peak_yaw_rate_deg_s": 31.342521283990244,
+    "peak_sideslip_deg": 2.96483352110579,
+    "peak_cross_track_m": 0.42098464164804955,
+    "peak_controller_ms": 1.3663999852724373,
+    "path_tracking": {
+      "mpc_ticks": 60,
+      "fallback_ticks_by_reason": {},
+      "min_speed_m_s": 11.700411682417966,
+      "max_speed_m_s": 13.934106698245252
+    }
+  },
+  "samples": [
+    {
+      "time": 0.0,
+      "x": 0.42129421792924404,
+      "y": -49.59348015487194,
+      "forward_speed": 11.188137345274958,
+      "heading_error": -0.07848831874704487,
+      "yaw_rate": -0.40002518051730984,
+      "sideslip": -0.0310623696980136,
+      "cross_track": 0.42098464164804955,
+      "command": {
+        "steering": 0.08001301053032132,
+        "throttle": 0.0,
+        "brake": 0.12837477151332316,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 1.1062000412493944,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.050000002374872565,
+      "x": 0.35542624071240425,
+      "y": -50.147093161940575,
+      "forward_speed": 11.09927486955249,
+      "heading_error": -0.09850757505869767,
+      "yaw_rate": -0.40038510721577497,
+      "sideslip": -0.026765391031753467,
+      "cross_track": 0.35513613943680133,
+      "command": {
+        "steering": -0.01998698946967868,
+        "throttle": 0.0,
+        "brake": 0.1585693943873627,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.8669999660924077,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.10000000474974513,
+      "x": 0.2836377453058958,
+      "y": -50.69447588920593,
+      "forward_speed": 10.984244312725949,
+      "heading_error": -0.1164138562017083,
+      "yaw_rate": -0.35812560585015013,
+      "sideslip": -0.01825237753445426,
+      "cross_track": 0.2833668998711421,
+      "command": {
+        "steering": -0.11997850019396536,
+        "throttle": 0.0,
+        "brake": 0.15550095866015284,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 1.0721999569796026,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.1500000071246177,
+      "x": 0.21001623198390007,
+      "y": -51.236589431762695,
+      "forward_speed": 10.907462002865453,
+      "heading_error": -0.12970034009654574,
+      "yaw_rate": -0.26572966527527586,
+      "sideslip": -0.004891229648182713,
+      "cross_track": 0.2097644570320692,
+      "command": {
+        "steering": -0.2199624154408527,
+        "throttle": 0.0,
+        "brake": 0.14625364454547438,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 1.3663999852724373,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.20000000949949026,
+      "x": 0.1379302702844143,
+      "y": -51.77479666471481,
+      "forward_speed": 10.817876460977985,
+      "heading_error": -0.13643463439403103,
+      "yaw_rate": -0.13468587955246974,
+      "sideslip": 0.0065044707594857495,
+      "cross_track": 0.1376974283986334,
+      "command": {
+        "steering": -0.3199624154408527,
+        "throttle": 0.0,
+        "brake": 0.13370753712796976,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.6309999735094607,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.2500000118743628,
+      "x": 0.06928256899118423,
+      "y": -52.3096019923687,
+      "forward_speed": 10.739319992830938,
+      "heading_error": -0.13634959262765367,
+      "yaw_rate": 0.0017008352467618284,
+      "sideslip": 0.01265734566812787,
+      "cross_track": 0.06906854049730736,
+      "command": {
+        "steering": -0.41996241544085267,
+        "throttle": 0.0,
+        "brake": 0.12133046879334018,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.6964000058360398,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.3000000142492354,
+      "x": 0.006270522251725197,
+      "y": -52.841145515441895,
+      "forward_speed": 10.665005580846415,
+      "heading_error": -0.13056345241774991,
+      "yaw_rate": 0.11572279870153712,
+      "sideslip": 0.019164713026412435,
+      "cross_track": 0.006075192402701301,
+      "command": {
+        "steering": -0.4999993439479337,
+        "throttle": 0.0,
+        "brake": 0.10946414406196196,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.610999995842576,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.35000001662410796,
+      "x": -0.047621989622712135,
+      "y": -53.369519382715225,
+      "forward_speed": 10.581587179767311,
+      "heading_error": -0.11996191064649597,
+      "yaw_rate": 0.21203082535415504,
+      "sideslip": 0.027566408062755104,
+      "cross_track": -0.04779873233448548,
+      "command": {
+        "steering": -0.4999998167136941,
+        "throttle": 0.0,
+        "brake": 0.09677248950803484,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.29669998912140727,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.4000000189989805,
+      "x": -0.08958969358354807,
+      "y": -53.89511448144913,
+      "forward_speed": 10.498451558176003,
+      "heading_error": -0.10466986071530338,
+      "yaw_rate": 0.3058409840971758,
+      "sideslip": 0.03778626096409599,
+      "cross_track": -0.08974794691680066,
+      "command": {
+        "steering": -0.3999998167136941,
+        "throttle": 0.0,
+        "brake": 0.08385553765517022,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4459000192582607,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.4500000213738531,
+      "x": -0.11764705460518599,
+      "y": -54.41799594461918,
+      "forward_speed": 10.429190590752416,
+      "heading_error": -0.08473491590269955,
+      "yaw_rate": 0.3986988773148872,
+      "sideslip": 0.046370024866780456,
+      "cross_track": -0.11778691402863227,
+      "command": {
+        "steering": -0.29999981671369413,
+        "throttle": 0.0,
+        "brake": 0.07236785991210176,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 1.020000025164336,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.5000000237487257,
+      "x": -0.1305171276908368,
+      "y": -54.937879249453545,
+      "forward_speed": 10.352677693711813,
+      "heading_error": -0.06065063172799334,
+      "yaw_rate": 0.4816856606152829,
+      "sideslip": 0.051746106716792827,
+      "cross_track": -0.1306386986829062,
+      "command": {
+        "steering": -0.19999981671369413,
+        "throttle": 0.0,
+        "brake": 0.060539704811718144,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 1.1523000430315733,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.5500000261235982,
+      "x": -0.12783682835288346,
+      "y": -55.45451745390892,
+      "forward_speed": 10.286548773799709,
+      "heading_error": -0.03331931066876326,
+      "yaw_rate": 0.5466263952212411,
+      "sideslip": 0.05013341645931984,
+      "cross_track": -0.1279402250791423,
+      "command": {
+        "steering": -0.09999981671369412,
+        "throttle": 0.0,
+        "brake": 0.04972796074168429,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 1.1468000011518598,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.6000000284984708,
+      "x": -0.11390858609229326,
+      "y": -55.96752870082855,
+      "forward_speed": 10.214246169474293,
+      "heading_error": -0.005967799755534742,
+      "yaw_rate": 0.5470301922820304,
+      "sideslip": 0.03822114108019741,
+      "cross_track": -0.11399393614859366,
+      "command": {
+        "steering": 1.8328630588260175e-07,
+        "throttle": 0.0,
+        "brake": 0.03856425373046083,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5314000300131738,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.6500000308733433,
+      "x": -0.09356506215408444,
+      "y": -56.47638541460037,
+      "forward_speed": 10.13258212873864,
+      "heading_error": 0.017479434822687878,
+      "yaw_rate": 0.46894466929077583,
+      "sideslip": 0.025790724024675304,
+      "cross_track": -0.09363251169231128,
+      "command": {
+        "steering": 0.09995421107660128,
+        "throttle": 0.0,
+        "brake": 0.026279962950560672,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.8129000198096037,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.7000000332482159,
+      "x": -0.0699833370745182,
+      "y": -56.980797335505486,
+      "forward_speed": 10.051474446439906,
+      "heading_error": 0.0342531246297626,
+      "yaw_rate": 0.335473780207336,
+      "sideslip": 0.01402144718715332,
+      "cross_track": -0.07003304245532942,
+      "command": {
+        "steering": 0.199896077609041,
+        "throttle": 0.0,
+        "brake": 0.013708406073178187,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.6761000258848071,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.7500000356230885,
+      "x": -0.0464023700915277,
+      "y": -57.48071822524071,
+      "forward_speed": 9.966736452667588,
+      "heading_error": 0.043121977071995055,
+      "yaw_rate": 0.17737704041969177,
+      "sideslip": 0.0021953664881356307,
+      "cross_track": -0.046434489300145314,
+      "command": {
+        "steering": 0.2998667527223208,
+        "throttle": 0.0,
+        "brake": 0.0007487305606783289,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5415999912656844,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.800000037997961,
+      "x": -0.025262776762247086,
+      "y": -57.97659666836262,
+      "forward_speed": 9.890648950389116,
+      "heading_error": 0.04472785222077391,
+      "yaw_rate": 0.032117501450077676,
+      "sideslip": -0.005706023625734885,
+      "cross_track": -0.02527745200210269,
+      "command": {
+        "steering": 0.39986675272232075,
+        "throttle": 0.02316591302233151,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.299000006634742,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.8500000403728336,
+      "x": -0.009030470624566078,
+      "y": -58.46937622129917,
+      "forward_speed": 9.828594082017418,
+      "heading_error": 0.04081648884165201,
+      "yaw_rate": -0.07822726386684238,
+      "sideslip": -0.015344716617662329,
+      "cross_track": -0.009027810905194581,
+      "command": {
+        "steering": 0.2998667527223208,
+        "throttle": 0.044221210467591976,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3730999887920916,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.9000000427477062,
+      "x": -0.0007511856965720654,
+      "y": -58.959710001945496,
+      "forward_speed": 9.784971225154584,
+      "heading_error": 0.032435608946248085,
+      "yaw_rate": -0.16761758994667908,
+      "sideslip": -0.025008671226076855,
+      "cross_track": -0.0007312770502821003,
+      "command": {
+        "steering": 0.19986675272232077,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5828000139445066,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 0.9500000451225787,
+      "x": -0.0019283664878457785,
+      "y": -59.44809000194073,
+      "forward_speed": 9.740162758163835,
+      "heading_error": 0.019991693814272793,
+      "yaw_rate": -0.24887829081841245,
+      "sideslip": -0.03367486891938735,
+      "cross_track": -0.0018912776387636403,
+      "command": {
+        "steering": 0.09986675272232076,
+        "throttle": 0.0,
+        "brake": 1.2561270400154448e-17,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.9216999751515687,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.0000000474974513,
+      "x": -0.01306981174275279,
+      "y": -59.93400225043297,
+      "forward_speed": 9.703279919670782,
+      "heading_error": 0.00411574441629714,
+      "yaw_rate": -0.3175189728781711,
+      "sideslip": -0.035445897017359076,
+      "cross_track": -0.01301562949512608,
+      "command": {
+        "steering": -0.00013324727767924371,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.8020999957807362,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.0500000498723239,
+      "x": -0.029445255640894175,
+      "y": -60.41862453520298,
+      "forward_speed": 9.695807442519477,
+      "heading_error": -0.011719007822119654,
+      "yaw_rate": -0.316695029726138,
+      "sideslip": -0.023189782345079013,
+      "cross_track": -0.02937402536975009,
+      "command": {
+        "steering": -0.10006565826976785,
+        "throttle": 0.0,
+        "brake": 4.5832858588411264e-18,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.7736000115983188,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.1000000522471964,
+      "x": -0.04617714090272784,
+      "y": -60.9037279933691,
+      "forward_speed": 9.718264416924404,
+      "heading_error": -0.023260144062535737,
+      "yaw_rate": -0.23082271384483105,
+      "sideslip": -0.0098071170240328,
+      "cross_track": -0.046088845681157245,
+      "command": {
+        "steering": -0.2000383509974075,
+        "throttle": 0.0,
+        "brake": 2.8239127941746253e-18,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5869999877177179,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.150000054622069,
+      "x": -0.061219812370836735,
+      "y": -61.39005459845066,
+      "forward_speed": 9.739553477934965,
+      "heading_error": -0.028473720561039695,
+      "yaw_rate": -0.10427152501744748,
+      "sideslip": -0.0004022536293619557,
+      "cross_track": -0.06111440917209669,
+      "command": {
+        "steering": -0.3000383509974075,
+        "throttle": 0.056280972725934804,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3735999925993383,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.2000000569969416,
+      "x": -0.07349316100589931,
+      "y": -61.87724685668945,
+      "forward_speed": 9.751771819876812,
+      "heading_error": -0.028062153239208687,
+      "yaw_rate": 0.0082313460456522,
+      "sideslip": 0.007585549411072172,
+      "cross_track": -0.073370619379809,
+      "command": {
+        "steering": -0.3368123499820276,
+        "throttle": 0.07108766317867814,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.30319998040795326,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.2500000593718141,
+      "x": -0.08042785886209458,
+      "y": -62.36550799012184,
+      "forward_speed": 9.780969470378796,
+      "heading_error": -0.023301960164153535,
+      "yaw_rate": 0.09520385697916249,
+      "sideslip": 0.01702481682690394,
+      "cross_track": -0.08028814121113041,
+      "command": {
+        "steering": -0.23681234998202758,
+        "throttle": 0.06936826944801645,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4485999816097319,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.3000000617466867,
+      "x": -0.07959000510163605,
+      "y": -62.8552830517292,
+      "forward_speed": 9.808225035681161,
+      "heading_error": -0.014704210025246134,
+      "yaw_rate": 0.17195499461072403,
+      "sideslip": 0.02622214103669759,
+      "cross_track": -0.0794330581737336,
+      "command": {
+        "steering": -0.13681234998202757,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5963000003248453,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.3500000641215593,
+      "x": -0.07030485454015434,
+      "y": -63.34633630514145,
+      "forward_speed": 9.822780743126977,
+      "heading_error": -0.0027208374838805227,
+      "yaw_rate": 0.23966743944372856,
+      "sideslip": 0.02891307690906984,
+      "cross_track": -0.07013063337638639,
+      "command": {
+        "steering": -0.036812349982027565,
+        "throttle": 0.0,
+        "brake": 1.3547454771543164e-18,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.7276000105775893,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.4000000664964318,
+      "x": -0.05462636286392808,
+      "y": -63.837232902646065,
+      "forward_speed": 9.806707217731667,
+      "heading_error": 0.01064353051740774,
+      "yaw_rate": 0.26728734733029746,
+      "sideslip": 0.024885837014535544,
+      "cross_track": -0.054434872979082526,
+      "command": {
+        "steering": 0.06318765001797244,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.6341999978758395,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.4500000688713044,
+      "x": -0.03659482812508941,
+      "y": -64.32643653452396,
+      "forward_speed": 9.76649251833723,
+      "heading_error": 0.022031518733966582,
+      "yaw_rate": 0.22775975351316016,
+      "sideslip": 0.014033981884659392,
+      "cross_track": -0.036386129075664464,
+      "command": {
+        "steering": 0.1631313427704847,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5141000146977603,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.500000071246177,
+      "x": -0.020069032907485962,
+      "y": -64.81294919550419,
+      "forward_speed": 9.706339586080299,
+      "heading_error": 0.028463561845138763,
+      "yaw_rate": 0.1286408561133397,
+      "sideslip": 0.002904547268548322,
+      "cross_track": -0.019843219355361236,
+      "command": {
+        "steering": 0.26313134277048467,
+        "throttle": 0.06345830082660163,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3696000203490257,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.5500000736210495,
+      "x": -0.006133602932095528,
+      "y": -65.29650454223156,
+      "forward_speed": 9.65173531337276,
+      "heading_error": 0.029463572313696673,
+      "yaw_rate": 0.020000208421199282,
+      "sideslip": -0.00455365642429973,
+      "cross_track": -0.005890778907889939,
+      "command": {
+        "steering": 0.3335377248555528,
+        "throttle": 0.09492992726126287,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.2972999936901033,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.600000075995922,
+      "x": 0.003405921161174774,
+      "y": -65.77838046848774,
+      "forward_speed": 9.629101969767278,
+      "heading_error": 0.026027651229465487,
+      "yaw_rate": -0.06871841842068287,
+      "sideslip": -0.013182068519136099,
+      "cross_track": 0.0036656965816295336,
+      "command": {
+        "steering": 0.23353772485555277,
+        "throttle": 0.10957700964458593,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3720000386238098,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.6500000783707947,
+      "x": 0.005857950585777871,
+      "y": -66.25940683484077,
+      "forward_speed": 9.615232152746488,
+      "heading_error": 0.01883742309610481,
+      "yaw_rate": -0.14380455583686363,
+      "sideslip": -0.0222398212162013,
+      "cross_track": 0.006134647521100319,
+      "command": {
+        "steering": 0.13353772485555276,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5912999622523785,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.7000000807456672,
+      "x": 0.00026492727920413017,
+      "y": -66.73964002728462,
+      "forward_speed": 9.593524992656313,
+      "heading_error": 0.008253146893248964,
+      "yaw_rate": -0.21168551400259455,
+      "sideslip": -0.025271866372499768,
+      "cross_track": 0.0005585178321483506,
+      "command": {
+        "steering": 0.03353772485555276,
+        "throttle": 0.0,
+        "brake": 1.978185464943422e-17,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.9092000545933843,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.7500000831205398,
+      "x": -0.011500602588057518,
+      "y": -67.21899381279945,
+      "forward_speed": 9.580841308898641,
+      "heading_error": -0.004033834130416025,
+      "yaw_rate": -0.24573960880129467,
+      "sideslip": -0.02301774670943022,
+      "cross_track": -0.011190149349396019,
+      "command": {
+        "steering": -0.06646227514444725,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5815000040456653,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.8000000854954123,
+      "x": -0.025037251878529787,
+      "y": -67.69794818758965,
+      "forward_speed": 9.585448016510936,
+      "heading_error": -0.014617439581198433,
+      "yaw_rate": -0.21167209896176292,
+      "sideslip": -0.012254358609592163,
+      "cross_track": -0.024709950003501423,
+      "command": {
+        "steering": -0.16642104724168896,
+        "throttle": 0.0,
+        "brake": 2.9911243145253757e-18,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5297000170685351,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.850000087870285,
+      "x": -0.036744822515174747,
+      "y": -68.1775464117527,
+      "forward_speed": 9.602888543474352,
+      "heading_error": -0.020353612244915276,
+      "yaw_rate": -0.11472344782526549,
+      "sideslip": -0.0009820345359926315,
+      "cross_track": -0.036400649355617,
+      "command": {
+        "steering": -0.26642103313705173,
+        "throttle": 0.08581346710398625,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3733999910764396,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.9000000902451575,
+      "x": -0.045500720385462046,
+      "y": -68.65800887346268,
+      "forward_speed": 9.625004146098032,
+      "heading_error": -0.02065050575408911,
+      "yaw_rate": -0.005937869901443004,
+      "sideslip": 0.006217040997350059,
+      "cross_track": -0.04513964554110516,
+      "command": {
+        "steering": -0.2749312957704654,
+        "throttle": 0.10763643875814256,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.29659998835995793,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 1.95000009262003,
+      "x": -0.04986898315837607,
+      "y": -69.13981713354588,
+      "forward_speed": 9.65014553245569,
+      "heading_error": -0.01670984334321801,
+      "yaw_rate": 0.07881324447399372,
+      "sideslip": 0.013099465629945075,
+      "cross_track": -0.04949095928952119,
+      "command": {
+        "steering": -0.17493129577046537,
+        "throttle": 0.10896861488860449,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.36940001882612705,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.0000000949949026,
+      "x": -0.04745524690952152,
+      "y": -69.62334559857845,
+      "forward_speed": 9.679061661869858,
+      "heading_error": -0.009211516107531459,
+      "yaw_rate": 0.14996653759070275,
+      "sideslip": 0.02110733035248456,
+      "cross_track": -0.047060213507099435,
+      "command": {
+        "steering": -0.07493129577046537,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5132000078447163,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.050000097369775,
+      "x": -0.03761835256591439,
+      "y": -70.10844847559929,
+      "forward_speed": 9.709137194263787,
+      "heading_error": 0.00125856723684592,
+      "yaw_rate": 0.20940165694150256,
+      "sideslip": 0.02453325049829177,
+      "cross_track": -0.03720625424994856,
+      "command": {
+        "steering": 0.02506870422953464,
+        "throttle": 0.0,
+        "brake": 6.745308542338879e-18,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5223000189289451,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.1000000997446477,
+      "x": -0.024417603388428688,
+      "y": -70.59351933002472,
+      "forward_speed": 9.690495774356641,
+      "heading_error": 0.011848819436532487,
+      "yaw_rate": 0.21180503393352318,
+      "sideslip": 0.016845076620562158,
+      "cross_track": -0.02398844128748939,
+      "command": {
+        "steering": 0.1249994466665323,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.45629998203366995,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.1500001021195203,
+      "x": -0.012038455810397863,
+      "y": -71.07651245594025,
+      "forward_speed": 9.633658030653347,
+      "heading_error": 0.01887750465430571,
+      "yaw_rate": 0.14057369767857208,
+      "sideslip": 0.0044473216153480604,
+      "cross_track": -0.011592303014184433,
+      "command": {
+        "steering": 0.22499944666653232,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.37020002491772175,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.200000104494393,
+      "x": -0.0022556919138878584,
+      "y": -71.55663061141968,
+      "forward_speed": 9.574058585985881,
+      "heading_error": 0.020687675573211717,
+      "yaw_rate": 0.03620341665855011,
+      "sideslip": -0.0026425045076213954,
+      "cross_track": -0.0017926495563296975,
+      "command": {
+        "steering": 0.2967440564561522,
+        "throttle": 0.09204337639091982,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.35659997956827283,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.2500001068692654,
+      "x": 0.003982288064435124,
+      "y": -72.03411157429218,
+      "forward_speed": 9.526698227015343,
+      "heading_error": 0.01809680024721283,
+      "yaw_rate": -0.051817504058778364,
+      "sideslip": -0.009855940200339204,
+      "cross_track": 0.004462127214529512,
+      "command": {
+        "steering": 0.1967440564561522,
+        "throttle": 0.11999999999222451,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.37460000021383166,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.300000109244138,
+      "x": 0.00405778200365603,
+      "y": -72.51013284921646,
+      "forward_speed": 9.511383726599329,
+      "heading_error": 0.011817175821679626,
+      "yaw_rate": -0.12559248254535013,
+      "sideslip": -0.019524700374613114,
+      "cross_track": 0.004554366601285397,
+      "command": {
+        "steering": 0.0967440564561522,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5907000158913434,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.3500001116190106,
+      "x": -0.0029578604735434055,
+      "y": -72.985634714365,
+      "forward_speed": 9.515600855989996,
+      "heading_error": 0.0024547163821284634,
+      "yaw_rate": -0.18724917989715556,
+      "sideslip": -0.023213840385843103,
+      "cross_track": -0.0024445486957570973,
+      "command": {
+        "steering": -0.0032559435438478113,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5161000299267471,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.400000113993883,
+      "x": -0.01381620578467846,
+      "y": -73.46165929734707,
+      "forward_speed": 9.532880514734703,
+      "heading_error": -0.007500104445744338,
+      "yaw_rate": -0.1990964071008841,
+      "sideslip": -0.016579815794422078,
+      "cross_track": -0.013286148436221269,
+      "command": {
+        "steering": -0.10322170064685489,
+        "throttle": 0.0,
+        "brake": 5.434986034095087e-15,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4498999915085733,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.4500001163687557,
+      "x": -0.024756545899435878,
+      "y": -73.93872693181038,
+      "forward_speed": 9.552065099417385,
+      "heading_error": -0.014765380413970242,
+      "yaw_rate": -0.14530551246287657,
+      "sideslip": -0.0049729859482447415,
+      "cross_track": -0.02420970628785523,
+      "command": {
+        "steering": -0.20310907993847402,
+        "throttle": 0.0,
+        "brake": 1.3581735408285813e-12,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4282000008970499,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.5000001187436283,
+      "x": -0.03309704712592065,
+      "y": -74.41658799350262,
+      "forward_speed": 9.567180555067834,
+      "heading_error": -0.017221387730048665,
+      "yaw_rate": -0.049120143988486825,
+      "sideslip": 0.00275401426289857,
+      "cross_track": -0.032533397341690175,
+      "command": {
+        "steering": -0.303109079938474,
+        "throttle": 0.0935294504429731,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.35900005605071783,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.550000121118501,
+      "x": -0.03827259503304958,
+      "y": -74.89482399821281,
+      "forward_speed": 9.570217494278138,
+      "heading_error": -0.015359693324002777,
+      "yaw_rate": 0.037233886352403066,
+      "sideslip": 0.009979842592820089,
+      "cross_track": -0.03769212188840479,
+      "command": {
+        "steering": -0.2031132408939232,
+        "throttle": 0.11999995701598286,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4422999918460846,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.6000001234933734,
+      "x": -0.03806567192077637,
+      "y": -75.37408921122551,
+      "forward_speed": 9.601929792551497,
+      "heading_error": -0.009939267389508899,
+      "yaw_rate": 0.10840851354074946,
+      "sideslip": 0.017939000214060984,
+      "cross_track": -0.03746833921362029,
+      "command": {
+        "steering": -0.10311324089392321,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.45270001282915473,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.650000125868246,
+      "x": -0.0311834872700274,
+      "y": -75.8550311177969,
+      "forward_speed": 9.632135999135786,
+      "heading_error": -0.0014409083605855244,
+      "yaw_rate": 0.16996717250545998,
+      "sideslip": 0.019339949143317627,
+      "cross_track": -0.03056923602186585,
+      "command": {
+        "steering": -0.0031132408939232026,
+        "throttle": 0.0,
+        "brake": 2.557431570116738e-18,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.526699994225055,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.7000001282431185,
+      "x": -0.019716540351510048,
+      "y": -76.3371405005455,
+      "forward_speed": 9.648763629618223,
+      "heading_error": 0.008292187522779937,
+      "yaw_rate": 0.1946619084213736,
+      "sideslip": 0.016602430901875548,
+      "cross_track": -0.019085329495773556,
+      "command": {
+        "steering": 0.0968867591060768,
+        "throttle": 0.0,
+        "brake": 5.4375877103834405e-15,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4463999648578465,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.750000130617991,
+      "x": -0.007595041301101446,
+      "y": -76.81866784393787,
+      "forward_speed": 9.614952123505253,
+      "heading_error": 0.016027049066434262,
+      "yaw_rate": 0.15469722352536266,
+      "sideslip": 0.006809575770453903,
+      "cross_track": -0.006946891313140238,
+      "command": {
+        "steering": 0.19681454298168022,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.37029996747151017,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.8000001329928637,
+      "x": 0.0017217916902154684,
+      "y": -77.29763346910477,
+      "forward_speed": 9.550584004130982,
+      "heading_error": 0.018880737803282255,
+      "yaw_rate": 0.057073772026101144,
+      "sideslip": -0.0028567821528624492,
+      "cross_track": 0.002386790696168163,
+      "command": {
+        "steering": 0.2968145429816802,
+        "throttle": 0.09671744475637033,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.2961999853141606,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.850000135367736,
+      "x": 0.007701717433519661,
+      "y": -77.77386535704136,
+      "forward_speed": 9.503627534721101,
+      "heading_error": 0.0170260756656182,
+      "yaw_rate": -0.03709324099144667,
+      "sideslip": -0.008939888419162559,
+      "cross_track": 0.008383469292285799,
+      "command": {
+        "steering": 0.19681895168124677,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.2958999830298126,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.900000137742609,
+      "x": 0.008048193180002272,
+      "y": -78.24858425557613,
+      "forward_speed": 9.485917437842932,
+      "heading_error": 0.011328538876198113,
+      "yaw_rate": -0.1139507303760325,
+      "sideslip": -0.01687672388185337,
+      "cross_track": 0.008746644671217963,
+      "command": {
+        "steering": 0.09681895168124677,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.44059997890144587,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 2.9500001401174814,
+      "x": 0.0014680454041808844,
+      "y": -78.72278127074242,
+      "forward_speed": 9.484959186344629,
+      "heading_error": 0.002467341150293567,
+      "yaw_rate": -0.17722394610040518,
+      "sideslip": -0.02185938162490868,
+      "cross_track": 0.0021831781733504018,
+      "command": {
+        "steering": -0.003181048318753238,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.512500002514571,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.000000142492354,
+      "x": -0.009072748245671391,
+      "y": -79.19741395115852,
+      "forward_speed": 9.507430905662485,
+      "heading_error": -0.007145586306431806,
+      "yaw_rate": -0.19225854000271683,
+      "sideslip": -0.01738768759294511,
+      "cross_track": -0.008340918870291647,
+      "command": {
+        "steering": -0.10313494958291901,
+        "throttle": 0.0,
+        "brake": 3.65615531686292e-11,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4959999932907522,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.0500001448672265,
+      "x": -0.019626978551968932,
+      "y": -79.67304156720638,
+      "forward_speed": 9.526990672841928,
+      "heading_error": -0.014261992940387103,
+      "yaw_rate": -0.14232812591889157,
+      "sideslip": -0.005886958314151575,
+      "cross_track": -0.018878417570585247,
+      "command": {
+        "steering": -0.203134949582919,
+        "throttle": 0.0,
+        "brake": 1.3847419374704181e-12,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3657999914139509,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.100000147242099,
+      "x": -0.027529946994036436,
+      "y": -80.1494374871254,
+      "forward_speed": 9.533484918268007,
+      "heading_error": -0.016648926041469725,
+      "yaw_rate": -0.047738659754178896,
+      "sideslip": 0.002421245681126376,
+      "cross_track": -0.026764627380942214,
+      "command": {
+        "steering": -0.3031345488273281,
+        "throttle": 0.09931261427682508,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.31510001281276345,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.1500001496169716,
+      "x": -0.03228499193210155,
+      "y": -80.62621241807938,
+      "forward_speed": 9.541910183999073,
+      "heading_error": -0.014729097488594078,
+      "yaw_rate": 0.03839656923376487,
+      "sideslip": 0.009480501173928884,
+      "cross_track": -0.031502900356417306,
+      "command": {
+        "steering": -0.2031345488273281,
+        "throttle": 0.11999999999386189,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.37049996899440885,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.200000151991844,
+      "x": -0.0316782898735255,
+      "y": -81.1040367782116,
+      "forward_speed": 9.570506552557696,
+      "heading_error": -0.009208162200688097,
+      "yaw_rate": 0.11041870051352166,
+      "sideslip": 0.018521379800272283,
+      "cross_track": -0.030879389421812706,
+      "command": {
+        "steering": -0.10313454882732809,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.7229000329971313,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.2500001543667167,
+      "x": -0.024431274738162756,
+      "y": -81.58352370560169,
+      "forward_speed": 9.60535511819334,
+      "heading_error": -0.0006476003998310276,
+      "yaw_rate": 0.17121122788504442,
+      "sideslip": 0.021590556505474666,
+      "cross_track": -0.023615506928839753,
+      "command": {
+        "steering": -0.003134548827328082,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5088999751023948,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.3000001567415893,
+      "x": -0.012583444360643625,
+      "y": -82.06416743993759,
+      "forward_speed": 9.61319138785761,
+      "heading_error": 0.009110646857165783,
+      "yaw_rate": 0.19516493587009917,
+      "sideslip": 0.017560909545779258,
+      "cross_track": -0.011750768502472453,
+      "command": {
+        "steering": 0.09686545117267192,
+        "throttle": 0.0,
+        "brake": 5.339635438149363e-15,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.6053000106476247,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.350000159116462,
+      "x": -6.48796558380127e-05,
+      "y": -82.54424627125263,
+      "forward_speed": 9.582442451147335,
+      "heading_error": 0.016846911504569295,
+      "yaw_rate": 0.15472528559900464,
+      "sideslip": 0.006513630628518475,
+      "cross_track": 0.0007846843786420592,
+      "command": {
+        "steering": 0.1967794329411873,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.37780002458021045,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.4000001614913344,
+      "x": 0.009645905112847686,
+      "y": -83.02175502479076,
+      "forward_speed": 9.524758872036113,
+      "heading_error": 0.019693446304177353,
+      "yaw_rate": 0.05693069328809833,
+      "sideslip": -0.0027005852110545676,
+      "cross_track": 0.01051226691533356,
+      "command": {
+        "steering": 0.2967794329411873,
+        "throttle": 0.10068360159406531,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.2959999837912619,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.450000163866207,
+      "x": 0.01607601740397513,
+      "y": -83.49652406573296,
+      "forward_speed": 9.479649925518677,
+      "heading_error": 0.01780832087201878,
+      "yaw_rate": -0.0377025068523985,
+      "sideslip": -0.00976729046143248,
+      "cross_track": 0.016959080599052916,
+      "command": {
+        "steering": 0.1967814194399506,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.29769999673590064,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.5000001662410796,
+      "x": 0.016919600777328014,
+      "y": -83.96978743374348,
+      "forward_speed": 9.457436060463902,
+      "heading_error": 0.012101925665183977,
+      "yaw_rate": -0.11412789871591174,
+      "sideslip": -0.01694201621999843,
+      "cross_track": 0.017819312401983135,
+      "command": {
+        "steering": 0.09678141943995058,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.36810000892728567,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.550000168615952,
+      "x": 0.010770490393042564,
+      "y": -84.4425647854805,
+      "forward_speed": 9.45343162269281,
+      "heading_error": 0.0032908254784942415,
+      "yaw_rate": -0.17622199536369906,
+      "sideslip": -0.020293934950279438,
+      "cross_track": 0.01168683335455067,
+      "command": {
+        "steering": -0.003218580560049422,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.512800004798919,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.6000001709908247,
+      "x": 0.0006488102953881025,
+      "y": -84.91579361259937,
+      "forward_speed": 9.481401101719126,
+      "heading_error": -0.006279342618444872,
+      "yaw_rate": -0.19140335284761084,
+      "sideslip": -0.01668307816679428,
+      "cross_track": 0.0015818004781808371,
+      "command": {
+        "steering": -0.1032163458069945,
+        "throttle": 0.0,
+        "brake": 4.152145443085664e-07,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.2954000374302268,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.6500001733656973,
+      "x": -0.009433942381292582,
+      "y": -85.39000643789768,
+      "forward_speed": 9.494257122994316,
+      "heading_error": -0.013372470363966826,
+      "yaw_rate": -0.1418625481723296,
+      "sideslip": -0.006101055020090959,
+      "cross_track": -0.008484270362210939,
+      "command": {
+        "steering": -0.2032163458069945,
+        "throttle": 0.0,
+        "brake": 9.15942675528383e-13,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3711000317707658,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.70000017574057,
+      "x": -0.016891515348106623,
+      "y": -85.86499238014221,
+      "forward_speed": 9.504167749228356,
+      "heading_error": -0.01575614489543309,
+      "yaw_rate": -0.04767348836495605,
+      "sideslip": 0.0026837968496993022,
+      "cross_track": -0.01592513429769927,
+      "command": {
+        "steering": -0.2903773971031207,
+        "throttle": 0.10391897499456777,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3003000165335834,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.7500001781154424,
+      "x": -0.021196223562583327,
+      "y": -86.34035548567772,
+      "forward_speed": 9.50925966990735,
+      "heading_error": -0.013818703570603219,
+      "yaw_rate": 0.03874882465612697,
+      "sideslip": 0.009001098534877657,
+      "cross_track": -0.020213120214973672,
+      "command": {
+        "steering": -0.1903773971031207,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3769000177271664,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.800000180490315,
+      "x": -0.020208337460644543,
+      "y": -86.81667886674404,
+      "forward_speed": 9.540598667160047,
+      "heading_error": -0.008362986964551844,
+      "yaw_rate": 0.10911432693837507,
+      "sideslip": 0.017637939410140104,
+      "cross_track": -0.019208478038592873,
+      "command": {
+        "steering": -0.0903773971031207,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4539000219665468,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.8500001828651875,
+      "x": -0.012815193505957723,
+      "y": -87.29433703422546,
+      "forward_speed": 9.558789746110113,
+      "heading_error": 7.548630763754005e-05,
+      "yaw_rate": 0.1687694574276775,
+      "sideslip": 0.0210571542200026,
+      "cross_track": -0.011798531058391577,
+      "command": {
+        "steering": 0.009622602896879301,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5316000315360725,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.90000018524006,
+      "x": -0.0017622741870582104,
+      "y": -87.77273504436016,
+      "forward_speed": 9.563732539739089,
+      "heading_error": 0.00924694182593555,
+      "yaw_rate": 0.1834291016535454,
+      "sideslip": 0.015185842836800087,
+      "cross_track": -0.0007287826901020002,
+      "command": {
+        "steering": 0.10959223249185482,
+        "throttle": 0.0,
+        "brake": 5.32707736772687e-15,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4496999899856746,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 3.9500001876149327,
+      "x": 0.009284594561904669,
+      "y": -88.25007581710815,
+      "forward_speed": 9.524876070264686,
+      "heading_error": 0.01594133872148884,
+      "yaw_rate": 0.1338879315517303,
+      "sideslip": 0.004368815704782778,
+      "cross_track": 0.010334877916821925,
+      "command": {
+        "steering": 0.20959223249185482,
+        "throttle": 0.10066567675040304,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5049000028520823,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.000000189989805,
+      "x": 0.01766137289814651,
+      "y": -88.72474826872349,
+      "forward_speed": 9.474181828163246,
+      "heading_error": 0.01785008227840512,
+      "yaw_rate": 0.038174869325107746,
+      "sideslip": -0.0032418636874347773,
+      "cross_track": 0.018728354246637702,
+      "command": {
+        "steering": 0.2900586732732597,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.2978999982587993,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.050000192364678,
+      "x": 0.02275647467467934,
+      "y": -89.19766700267792,
+      "forward_speed": 9.453893404387838,
+      "heading_error": 0.015466456230203818,
+      "yaw_rate": -0.04767251869969406,
+      "sideslip": -0.010691661997008436,
+      "cross_track": 0.023840092326601312,
+      "command": {
+        "steering": 0.19005867327325968,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.48290000995621085,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.10000019473955,
+      "x": 0.02209327364107594,
+      "y": -89.66982701420784,
+      "forward_speed": 9.434448027783223,
+      "heading_error": 0.00961752952231043,
+      "yaw_rate": -0.11697852860169465,
+      "sideslip": -0.017535179421114308,
+      "cross_track": 0.023193500909700106,
+      "command": {
+        "steering": 0.09005867327325967,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.6511000101454556,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.150000197114423,
+      "x": 0.014662676025182009,
+      "y": -90.14145147800446,
+      "forward_speed": 9.428442094991615,
+      "heading_error": 0.0007966171782838316,
+      "yaw_rate": -0.17641823850112417,
+      "sideslip": -0.02002514008158693,
+      "cross_track": 0.01577949407522992,
+      "command": {
+        "steering": -0.009941326726740335,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.526699994225055,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.2000001994892955,
+      "x": 0.0038264947943389416,
+      "y": -90.61338762938976,
+      "forward_speed": 9.451976902874037,
+      "heading_error": -0.008524687263405717,
+      "yaw_rate": -0.18642607997901844,
+      "sideslip": -0.015334539681901831,
+      "cross_track": 0.004959914592444903,
+      "command": {
+        "steering": -0.1099070468451671,
+        "throttle": 0.0,
+        "brake": 5.513658177830519e-15,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4395999712869525,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.250000201864168,
+      "x": -0.006577572552487254,
+      "y": -91.08584153652191,
+      "forward_speed": 9.452677727112077,
+      "heading_error": -0.015123100557897118,
+      "yaw_rate": -0.1319682596216809,
+      "sideslip": -0.004667686821404717,
+      "cross_track": -0.005427532793010303,
+      "command": {
+        "steering": -0.20990704145165975,
+        "throttle": 0.11229727054623324,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4121000529266894,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.300000204239041,
+      "x": -0.014071492943912745,
+      "y": -91.5587574839592,
+      "forward_speed": 9.46451294125302,
+      "heading_error": -0.01696630765197371,
+      "yaw_rate": -0.03686414013057028,
+      "sideslip": 0.003782304879948754,
+      "cross_track": -0.012904816971239564,
+      "command": {
+        "steering": -0.2720948707388191,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3152000135742128,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.350000206613913,
+      "x": -0.018412745441310108,
+      "y": -92.03302562236786,
+      "forward_speed": 9.502836189032346,
+      "heading_error": -0.014544130909954323,
+      "yaw_rate": 0.04844353253944344,
+      "sideslip": 0.009623355878063497,
+      "cross_track": -0.01722938569009929,
+      "command": {
+        "steering": -0.1720948707388191,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.42310002027079463,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.400000208988786,
+      "x": -0.017372503178194165,
+      "y": -92.50917062163353,
+      "forward_speed": 9.538940474756897,
+      "heading_error": -0.00865351419291116,
+      "yaw_rate": 0.11781232874506901,
+      "sideslip": 0.018794038794316136,
+      "cross_track": -0.016172393627677913,
+      "command": {
+        "steering": -0.0720948707388191,
+        "throttle": 0.1199999999999997,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.44269999489188194,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.450000211363658,
+      "x": -0.009718567598611116,
+      "y": -92.98696939647198,
+      "forward_speed": 9.569811158643446,
+      "heading_error": 4.1345923710522925e-05,
+      "yaw_rate": 0.17389719407276905,
+      "sideslip": 0.02108617018463174,
+      "cross_track": -0.008501650076464659,
+      "command": {
+        "steering": 0.02790512926118091,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.5445000133477151,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.500000213738531,
+      "x": 0.000575661426410079,
+      "y": -93.46611897647381,
+      "forward_speed": 9.574298976729521,
+      "heading_error": 0.008823624586641543,
+      "yaw_rate": 0.17564556491589486,
+      "sideslip": 0.012210983452360822,
+      "cross_track": 0.0018094344370953074,
+      "command": {
+        "steering": 0.12786775643079645,
+        "throttle": 0.0,
+        "brake": 3.528840405507395e-11,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4115999909117818,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.550000216113403,
+      "x": 0.00954033574089408,
+      "y": -93.94305410981178,
+      "forward_speed": 9.501583247990483,
+      "heading_error": 0.014184885560403426,
+      "yaw_rate": 0.10722521438232215,
+      "sideslip": 0.001878346163353439,
+      "cross_track": 0.010790886341270099,
+      "command": {
+        "steering": 0.22786775643079646,
+        "throttle": 0.10432497933039787,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3030999796465039,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.600000218488276,
+      "x": 0.0161046942230314,
+      "y": -94.41695331037045,
+      "forward_speed": 9.475784147125193,
+      "heading_error": 0.014916110781945768,
+      "yaw_rate": 0.014624503736211304,
+      "sideslip": -0.004641582533536615,
+      "cross_track": 0.017371915616723934,
+      "command": {
+        "steering": 0.21534755891058088,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.31890004174783826,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.650000220863149,
+      "x": 0.019032537238672376,
+      "y": -94.89076191186905,
+      "forward_speed": 9.482534674086747,
+      "heading_error": 0.011789094077563789,
+      "yaw_rate": -0.06254033111712438,
+      "sideslip": -0.012111838816670483,
+      "cross_track": 0.020316426240843247,
+      "command": {
+        "steering": 0.11535692782490897,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.3420999855734408,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.700000223238021,
+      "x": 0.016179797472432256,
+      "y": -95.36501014232635,
+      "forward_speed": 9.481642099298355,
+      "heading_error": 0.005592057681749196,
+      "yaw_rate": -0.12394072202943232,
+      "sideslip": -0.01737744556032999,
+      "cross_track": 0.01748036955189905,
+      "command": {
+        "steering": 0.015356927824908967,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.4732999950647354,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.750000225612894,
+      "x": 0.0072046201676130295,
+      "y": -95.83957946300507,
+      "forward_speed": 9.500991903964543,
+      "heading_error": -0.003056127705945322,
+      "yaw_rate": -0.17296369953855548,
+      "sideslip": -0.018716609339836418,
+      "cross_track": 0.008521886623456328,
+      "command": {
+        "steering": -0.08464307217509104,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.36589999217540026,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.800000227987766,
+      "x": -0.0035202999133616686,
+      "y": -96.31532573699951,
+      "forward_speed": 9.519718986156995,
+      "heading_error": -0.011188580673353599,
+      "yaw_rate": -0.16264905162275012,
+      "sideslip": -0.009756677248322583,
+      "cross_track": -0.0021862976772667572,
+      "command": {
+        "steering": -0.18461516458927116,
+        "throttle": 0.0,
+        "brake": 3.6296465181944665e-11,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.41859998600557446,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.850000230362639,
+      "x": -0.011653057066723704,
+      "y": -96.7908830344677,
+      "forward_speed": 9.510472471500478,
+      "heading_error": -0.015290168860034647,
+      "yaw_rate": -0.08203175983732146,
+      "sideslip": 0.0023287405586868448,
+      "cross_track": -0.010302325699785862,
+      "command": {
+        "steering": -0.28461471123497917,
+        "throttle": 0.10292834496291696,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.32809999538585544,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.900000232737511,
+      "x": -0.016250550979748368,
+      "y": -97.26682740449905,
+      "forward_speed": 9.543233147996025,
+      "heading_error": -0.014427827378189484,
+      "yaw_rate": 0.01724682881772286,
+      "sideslip": 0.00839059867315931,
+      "cross_track": -0.01488307686773983,
+      "command": {
+        "steering": -0.18461471123497916,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.29830000130459666,
+      "mode": "recovery",
+      "next_reference": null
+    },
+    {
+      "time": 4.950000235112384,
+      "x": -0.016182664432562888,
+      "y": -97.74566888809204,
+      "forward_speed": 9.599875628862595,
+      "heading_error": -0.00943291006528213,
+      "yaw_rate": 0.09989834151322159,
+      "sideslip": 0.014887746039129913,
+      "cross_track": -0.014798345663884903,
+      "command": {
+        "steering": -0.08461471123497916,
+        "throttle": 0.12,
+        "brake": 0.0,
+        "parkingbrake": 0.0,
+        "ai_chase": false
+      },
+      "fallback_reason": null,
+      "controller_ms": 0.367600005120039,
+      "mode": "recovery",
+      "next_reference": null
+    }
+  ],
+  "path_tracking": {
+    "goal": [
+      1.4988290001745195,
+      -91.68169785436778
+    ],
+    "samples": [
+      {
+        "time": 0.0,
+        "x": 0.0018191259550803807,
+        "y": -6.681645140051842,
+        "forward_speed": 13.934106698245252,
+        "heading_error": 0.0,
+        "yaw_rate": 0.0,
+        "sideslip": 0.00027981665024109513,
+        "cross_track": 0.0,
+        "command": {
+          "steering": -0.016589877889516547,
+          "throttle": 0.03160958799930507,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.3940000315196812,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.1000001448672263,
+          "x": 0.0018752855803304538,
+          "y": -7.378725471145508,
+          "heading": -1.5706000207253799,
+          "curvature": 0.00033207651596388294,
+          "target_speed": 13.949106698245252
+        }
+      },
+      {
+        "time": 0.050000002374872565,
+        "x": 0.0022052814601920545,
+        "y": -7.378524154424667,
+        "forward_speed": 13.92716905300109,
+        "heading_error": 8.721168122960421e-05,
+        "yaw_rate": 0.0017442335417454365,
+        "sideslip": 0.0015754344437195827,
+        "cross_track": 0.00041067027263772855,
+        "command": {
+          "steering": -0.010312048656949832,
+          "throttle": 0.04614910184777036,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.36209996324032545,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.1500001448672266,
+          "x": 0.002093397538126827,
+          "y": -8.076555770399741,
+          "heading": -1.5703675182744425,
+          "curvature": 0.0003331790541416511,
+          "target_speed": 13.964106698245253
+        }
+      },
+      {
+        "time": 0.10000000474974513,
+        "x": 0.004160330921877176,
+        "y": -8.07409617304802,
+        "forward_speed": 13.881189688516722,
+        "heading_error": 0.000924430486811012,
+        "yaw_rate": 0.016744375316304124,
+        "sideslip": 0.0023644110152610275,
+        "cross_track": 0.002390188523460837,
+        "command": {
+          "steering": 0.033940577560201135,
+          "throttle": 0.0638336102469622,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.34440000308677554,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.2000001448672264,
+          "x": 0.002474525296915758,
+          "y": -8.775135999757715,
+          "heading": -1.5701339858526044,
+          "curvature": 0.0003342957283035336,
+          "target_speed": 13.979106698245253
+        }
+      },
+      {
+        "time": 0.1500000071246177,
+        "x": 0.006409727095160633,
+        "y": -8.765994742512703,
+        "forward_speed": 13.784755232864953,
+        "heading_error": 0.002118172957132458,
+        "yaw_rate": 0.02387484827244336,
+        "sideslip": -0.0001280283384428338,
+        "cross_track": 0.004663924261328115,
+        "command": {
+          "steering": 0.05391317734932916,
+          "throttle": 0.09339611207815708,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.34339999547228217,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.2500001448672267,
+          "x": 0.0030197427687736833,
+          "y": -9.474466120533195,
+          "heading": -1.5698994116857299,
+          "curvature": 0.0003354268436016224,
+          "target_speed": 13.994106698245254
+        }
+      },
+      {
+        "time": 0.20000000949949026,
+        "x": 0.0063619672728236765,
+        "y": -9.451420545578003,
+        "forward_speed": 13.618205717338459,
+        "heading_error": 0.001961406593927517,
+        "yaw_rate": -0.0031353271151876544,
+        "sideslip": -0.004028669380916538,
+        "cross_track": 0.00464027630641192,
+        "command": {
+          "steering": -0.03656364570874866,
+          "throttle": 0.06056221875888811,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.36479998379945755,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.3000001543667166,
+          "x": 0.007747512791062901,
+          "y": -10.132704421223531,
+          "heading": -1.5686551067468677,
+          "curvature": 0.0003155673518997314,
+          "target_speed": 13.633205717338459
+        }
+      },
+      {
+        "time": 0.2500000118743628,
+        "x": 0.003661100403405726,
+        "y": -10.126310229301453,
+        "forward_speed": 13.372721989514554,
+        "heading_error": -0.0002773538150373511,
+        "yaw_rate": -0.04477520605258031,
+        "sideslip": -0.0033424464920916714,
+        "cross_track": 0.0019631506670881784,
+        "command": {
+          "steering": -0.13656364570874868,
+          "throttle": 0.1066727821578774,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4168000305071473,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.350000154366717,
+          "x": 0.00928154191283918,
+          "y": -10.814737980599077,
+          "heading": -1.568439156657089,
+          "curvature": 0.0003166259785285923,
+          "target_speed": 13.64820571733846
+        }
+      },
+      {
+        "time": 0.3000000142492354,
+        "x": 0.003008623272762634,
+        "y": -10.790008798241615,
+        "forward_speed": 13.184528424969594,
+        "heading_error": -0.0017083488588474083,
+        "yaw_rate": -0.028619899516828858,
+        "sideslip": 0.004519322019553267,
+        "cross_track": 0.001334021084913748,
+        "command": {
+          "steering": -0.12952585167898242,
+          "throttle": 0.12,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4483000375330448,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.4000001543667167,
+          "x": 0.01096503609649602,
+          "y": -11.497521189689394,
+          "heading": -1.568222236908334,
+          "curvature": 0.0003176983353990314,
+          "target_speed": 13.66320571733846
+        }
+      },
+      {
+        "time": 0.35000001662410796,
+        "x": 0.006601081462576985,
+        "y": -11.444276452064514,
+        "forward_speed": 13.03921807152215,
+        "heading_error": -0.0007062238613695371,
+        "yaw_rate": 0.020042498997589805,
+        "sideslip": 0.00903892898342392,
+        "cross_track": 0.00494949506040937,
+        "command": {
+          "steering": -0.029525851678982418,
+          "throttle": 0.12,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41909998981282115,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.450000154366717,
+          "x": 0.012798986535574514,
+          "y": -12.181054013921194,
+          "heading": -1.5680043363020766,
+          "curvature": 0.00031878472225635945,
+          "target_speed": 13.67820571733846
+        }
+      },
+      {
+        "time": 0.4000000189989805,
+        "x": 0.013912479393184185,
+        "y": -12.097756668925285,
+        "forward_speed": 13.106011173739736,
+        "heading_error": 0.004133651414725215,
+        "yaw_rate": 0.09679750092426044,
+        "sideslip": 0.008155382757529956,
+        "cross_track": 0.012283881073987004,
+        "command": {
+          "steering": 0.07047414832101759,
+          "throttle": 0.06880937739410677,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5244000349193811,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.500000163866207,
+          "x": 0.016694089575082185,
+          "y": -12.753426325030404,
+          "heading": -1.5664100596132178,
+          "curvature": 0.00043892700069148103,
+          "target_speed": 13.121011173739737
+        }
+      },
+      {
+        "time": 0.4500000213738531,
+        "x": 0.021938411751762033,
+        "y": -12.752980470657349,
+        "forward_speed": 13.091246195302913,
+        "heading_error": 0.00976231732131927,
+        "yaw_rate": 0.11257331278492677,
+        "sideslip": 0.0015589871047119682,
+        "cross_track": 0.020332862850816185,
+        "command": {
+          "steering": 0.17045755080629707,
+          "throttle": 0.05937241224272025,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4144000122323632,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.550000163866207,
+          "x": 0.019667587451716623,
+          "y": -13.409845146703631,
+          "heading": -1.566122897818644,
+          "curvature": 0.0004374628482596312,
+          "target_speed": 13.136011173739737
+        }
+      },
+      {
+        "time": 0.5000000237487257,
+        "x": 0.028046592138707638,
+        "y": -13.40604741871357,
+        "forward_speed": 13.03676220327467,
+        "heading_error": 0.01234635604061829,
+        "yaw_rate": 0.05168077193127545,
+        "sideslip": -0.0045217654769486686,
+        "cross_track": 0.026464016783531726,
+        "command": {
+          "steering": 0.1732138272651827,
+          "throttle": 0.07146205459698059,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.3412999794818461,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.600000163866207,
+          "x": 0.022832986031653294,
+          "y": -14.06701307975636,
+          "heading": -1.5658363761094731,
+          "curvature": 0.00043598960031838974,
+          "target_speed": 13.151011173739738
+        }
+      },
+      {
+        "time": 0.5500000261235982,
+        "x": 0.0314100980758667,
+        "y": -14.056564137339592,
+        "forward_speed": 12.98635250087797,
+        "heading_error": 0.010638022565239602,
+        "yaw_rate": -0.0341666678847441,
+        "sideslip": -0.008254918029759015,
+        "cross_track": 0.02985040655634252,
+        "command": {
+          "steering": 0.07321382726518269,
+          "throttle": 0.08934447727076504,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5606000195257366,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.650000163866207,
+          "x": 0.026190291466126024,
+          "y": -14.724930070208694,
+          "heading": -1.5655505027630334,
+          "curvature": 0.00043450713027506617,
+          "target_speed": 13.166011173739738
+        }
+      },
+      {
+        "time": 0.6000000284984708,
+        "x": 0.0301821002503857,
+        "y": -14.704938858747482,
+        "forward_speed": 12.949760890201041,
+        "heading_error": 0.005121340951832032,
+        "yaw_rate": -0.11033362702758533,
+        "sideslip": -0.011165452178331035,
+        "cross_track": 0.028645217218305798,
+        "command": {
+          "steering": -0.02675611850966086,
+          "throttle": 0.05930621912946058,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.603299995418638,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.700000173365697,
+          "x": 0.033538237829595786,
+          "y": -15.352793209308947,
+          "heading": -1.5655218044015757,
+          "curvature": 0.0002907395051045394,
+          "target_speed": 12.964760890201042
+        }
+      },
+      {
+        "time": 0.6500000308733433,
+        "x": 0.02424236573278904,
+        "y": -15.351716086268425,
+        "forward_speed": 12.92631630507361,
+        "heading_error": -0.0025305152062733427,
+        "yaw_rate": -0.15303711589324343,
+        "sideslip": -0.008523895227158079,
+        "cross_track": 0.022728234994525556,
+        "command": {
+          "steering": -0.12675611850966087,
+          "throttle": 0.0,
+          "brake": 2.341118292825485e-13,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5714999861083925,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.7500001733656974,
+          "x": 0.037020710469385466,
+          "y": -16.001396903900396,
+          "heading": -1.56533258418909,
+          "curvature": 0.0002917305072527783,
+          "target_speed": 12.979760890201042
+        }
+      },
+      {
+        "time": 0.7000000332482159,
+        "x": 0.01804705907125026,
+        "y": -15.997942209243774,
+        "forward_speed": 12.92214663890343,
+        "heading_error": -0.00875871818571472,
+        "yaw_rate": -0.12456405367235247,
+        "sideslip": 0.0014022573032670194,
+        "cross_track": 0.016555661240239,
+        "command": {
+          "steering": -0.22671937849779986,
+          "throttle": 0.044059225620030146,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.3512999974191189,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.800000173365697,
+          "x": 0.0406303634545644,
+          "y": -16.650749914758855,
+          "heading": -1.5651424931512186,
+          "curvature": 0.0002927346104440638,
+          "target_speed": 12.994760890201043
+        }
+      },
+      {
+        "time": 0.7500000356230885,
+        "x": 0.015250520256813616,
+        "y": -16.64415316283703,
+        "forward_speed": 12.939913348973281,
+        "heading_error": -0.010217394065277663,
+        "yaw_rate": -0.02917351620558231,
+        "sideslip": 0.008845619928996485,
+        "cross_track": 0.013781854797324012,
+        "command": {
+          "steering": -0.2441961026392559,
+          "throttle": 0.05712010398115771,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4479999770410359,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.8500001733656974,
+          "x": 0.044368050579558255,
+          "y": -17.300852213672325,
+          "heading": -1.564951521075293,
+          "curvature": 0.00029375210594266966,
+          "target_speed": 13.009760890201044
+        }
+      },
+      {
+        "time": 0.800000037997961,
+        "x": 0.016682947985827923,
+        "y": -17.29233419895172,
+        "forward_speed": 12.990463574381982,
+        "heading_error": -0.00641743269226458,
+        "yaw_rate": 0.07599922385049224,
+        "sideslip": 0.012016679208524388,
+        "cross_track": 0.015237084198686957,
+        "command": {
+          "steering": -0.1441961026392559,
+          "throttle": 0.04931671994345745,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4768000217154622,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.9000001828651873,
+          "x": 0.012609194730366115,
+          "y": -17.942219606124404,
+          "heading": -1.5768803875671362,
+          "curvature": 0.0005670886171725675,
+          "target_speed": 13.005463574381983
+        }
+      },
+      {
+        "time": 0.8500000403728336,
+        "x": 0.02453729184344411,
+        "y": -17.942533254623413,
+        "forward_speed": 13.01757247661971,
+        "heading_error": 0.0017940760233883246,
+        "yaw_rate": 0.16423016651254374,
+        "sideslip": 0.015491529888158372,
+        "cross_track": 0.02311430071444803,
+        "command": {
+          "steering": -0.044196102639255885,
+          "throttle": 0.0,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5640999879688025,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 3.9500001828651876,
+          "x": 0.008771095268158058,
+          "y": -18.592856460772236,
+          "heading": -1.5765101066037384,
+          "curvature": 0.0005690955196812996,
+          "target_speed": 13.020463574381983
+        }
+      },
+      {
+        "time": 0.9000000427477062,
+        "x": 0.04043919686228037,
+        "y": -18.593693047761917,
+        "forward_speed": 13.030137659093114,
+        "heading_error": 0.013387202450743985,
+        "yaw_rate": 0.23186251753423456,
+        "sideslip": 0.015620205854543696,
+        "cross_track": 0.03903911218321422,
+        "command": {
+          "steering": 0.05580389736074412,
+          "throttle": 0.0,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.554199970792979,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.000000182865188,
+          "x": 0.005170338664142744,
+          "y": -19.244244683644215,
+          "heading": -1.5761380736363766,
+          "curvature": 0.0005711298857073101,
+          "target_speed": 13.035463574381984
+        }
+      },
+      {
+        "time": 0.9500000451225787,
+        "x": 0.06066727126017213,
+        "y": -19.244148150086403,
+        "forward_speed": 13.000730439946993,
+        "heading_error": 0.024866159869224358,
+        "yaw_rate": 0.22957913746518357,
+        "sideslip": 0.007322481612471556,
+        "cross_track": 0.059290068238788345,
+        "command": {
+          "steering": 0.15576831083627254,
+          "throttle": 0.0,
+          "brake": 3.8748667898356874e-14,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41640002746134996,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.050000182865188,
+          "x": 0.0018086316618816612,
+          "y": -19.896384194010206,
+          "heading": -1.5757642672904075,
+          "curvature": 0.0005731923482532987,
+          "target_speed": 13.050463574381984
+        }
+      },
+      {
+        "time": 1.0000000474974513,
+        "x": 0.0805213125422597,
+        "y": -19.89266586303711,
+        "forward_speed": 12.955721961138341,
+        "heading_error": 0.03210922372494052,
+        "yaw_rate": 0.14486127023378204,
+        "sideslip": -0.003284864766353774,
+        "cross_track": 0.07916692302542365,
+        "command": {
+          "steering": 0.25576831083627255,
+          "throttle": 0.0,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5194999976083636,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.100000192364678,
+          "x": 0.10124926145004252,
+          "y": -20.54049543943819,
+          "heading": -1.538900215498237,
+          "curvature": -0.00027452201214549335,
+          "target_speed": 12.970721961138342
+        }
+      },
+      {
+        "time": 1.0500000498723239,
+        "x": 0.09809279954060912,
+        "y": -20.53881201148033,
+        "forward_speed": 12.902707358746175,
+        "heading_error": 0.0333799491090323,
+        "yaw_rate": 0.02541450647472033,
+        "sideslip": -0.008552131758954928,
+        "cross_track": 0.0967611401029805,
+        "command": {
+          "steering": 0.15576831083627254,
+          "throttle": 0.046307146374168044,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41719997534528375,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.150000192364677,
+          "x": 0.1218855119377,
+          "y": -21.18907832328999,
+          "heading": -1.5390790078685939,
+          "curvature": -0.0002755267568890506,
+          "target_speed": 12.985721961138342
+        }
+      },
+      {
+        "time": 1.1000000522471964,
+        "x": 0.1117959339171648,
+        "y": -21.182693883776665,
+        "forward_speed": 12.861381115460881,
+        "heading_error": 0.029318648649993673,
+        "yaw_rate": -0.08122600532275326,
+        "sideslip": -0.0122601737906912,
+        "cross_track": 0.11048692490856794,
+        "command": {
+          "steering": 0.05576831083627254,
+          "throttle": 0.07283405280583849,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41660002898424864,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.200000192364678,
+          "x": 0.14242923540428948,
+          "y": -21.838414520201404,
+          "heading": -1.5392586688424694,
+          "curvature": -0.0002765456857628382,
+          "target_speed": 13.000721961138343
+        }
+      },
+      {
+        "time": 1.150000054622069,
+        "x": 0.11970638786442578,
+        "y": -21.82550475001335,
+        "forward_speed": 12.856094353208524,
+        "heading_error": 0.021310170422826236,
+        "yaw_rate": -0.160169556935703,
+        "sideslip": -0.012157665098195745,
+        "cross_track": 0.11841999161265856,
+        "command": {
+          "steering": -0.04423168916372747,
+          "throttle": 0.0,
+          "brake": 3.448561274573072e-13,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4547999706119299,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.250000192364678,
+          "x": 0.16287959424741344,
+          "y": -22.48850403569118,
+          "heading": -1.5394392093934157,
+          "curvature": -0.0002775791364655631,
+          "target_speed": 13.015721961138343
+        }
+      },
+      {
+        "time": 1.2000000569969416,
+        "x": 0.12498783972114325,
+        "y": -22.468819588422775,
+        "forward_speed": 12.87514182457532,
+        "heading_error": 0.012884991683525193,
+        "yaw_rate": -0.1685035667825309,
+        "sideslip": -0.004795248778438743,
+        "cross_track": 0.12372407395653492,
+        "command": {
+          "steering": -0.14423164450245432,
+          "throttle": 0.0,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.411400047596544,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.300000201864168,
+          "x": 0.13329813565392057,
+          "y": -23.112898069321705,
+          "heading": -1.5578423446776541,
+          "curvature": 0.0001617189619700602,
+          "target_speed": 12.89014182457532
+        }
+      },
+      {
+        "time": 1.2500000593718141,
+        "x": 0.1317165761720389,
+        "y": -23.112944409251213,
+        "forward_speed": 12.897983202321646,
+        "heading_error": 0.0080727012702706,
+        "yaw_rate": -0.09624580369366151,
+        "sideslip": 0.0041009227734387765,
+        "cross_track": 0.13047546938720647,
+        "command": {
+          "steering": -0.24422923826195186,
+          "throttle": 0.02991485457679408,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.34629995934665203,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.350000201864168,
+          "x": 0.14168544444059306,
+          "y": -23.7577256154603,
+          "heading": -1.5577376613857936,
+          "curvature": 0.00016232935180626046,
+          "target_speed": 12.90514182457532
+        }
+      },
+      {
+        "time": 1.3000000617466867,
+        "x": 0.1411865814588964,
+        "y": -23.75827530026436,
+        "forward_speed": 12.933198190845586,
+        "heading_error": 0.008334365956193857,
+        "yaw_rate": 0.005233293469897047,
+        "sideslip": 0.008815560486732004,
+        "cross_track": 0.1399681760792076,
+        "command": {
+          "steering": -0.14422923826195186,
+          "throttle": 0.0348203234207262,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.42559998109936714,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.400000201864168,
+          "x": 0.1501502571788902,
+          "y": -24.403302213382858,
+          "heading": -1.5576324565323945,
+          "curvature": 0.00016294861241943637,
+          "target_speed": 12.920141824575321
+        }
+      },
+      {
+        "time": 1.3500000641215593,
+        "x": 0.15521220490336418,
+        "y": -24.405212372541428,
+        "forward_speed": 12.962077510637416,
+        "heading_error": 0.013271225763467953,
+        "yaw_rate": 0.09873719145572588,
+        "sideslip": 0.012483369659501342,
+        "cross_track": 0.15401655742814754,
+        "command": {
+          "steering": -0.04422923826195185,
+          "throttle": 0.033341770187744,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.48889999743551016,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.450000201864168,
+          "x": 0.15869307047539014,
+          "y": -25.049627849430983,
+          "heading": -1.5575267233139765,
+          "curvature": 0.00016357696144853322,
+          "target_speed": 12.935141824575322
+        }
+      },
+      {
+        "time": 1.4000000664964318,
+        "x": 0.17541582183912396,
+        "y": -25.05298902094364,
+        "forward_speed": 12.964056096170456,
+        "heading_error": 0.02181785631855604,
+        "yaw_rate": 0.17093260298289872,
+        "sideslip": 0.012506479286304507,
+        "cross_track": 0.17424296179911494,
+        "command": {
+          "steering": 0.05577076173804815,
+          "throttle": 0.0,
+          "brake": 1.5440112959498918e-13,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5774000310339034,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.500000211363658,
+          "x": 0.18953275915179146,
+          "y": -25.70141317297665,
+          "heading": -1.549043589328635,
+          "curvature": -4.61639492202998e-05,
+          "target_speed": 12.979056096170456
+        }
+      },
+      {
+        "time": 1.4500000688713044,
+        "x": 0.1978049916215241,
+        "y": -25.700174793601036,
+        "forward_speed": 12.93146384249675,
+        "heading_error": 0.030347560935449103,
+        "yaw_rate": 0.17059408423507705,
+        "sideslip": 0.00420119926509947,
+        "cross_track": 0.19665489822957924,
+        "command": {
+          "steering": 0.15577064128133114,
+          "throttle": 0.0,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5465000285767019,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.550000211363658,
+          "x": 0.20364653441331082,
+          "y": -26.35058757128076,
+          "heading": -1.549073683282365,
+          "curvature": -4.634631923553663e-05,
+          "target_speed": 12.994056096170457
+        }
+      },
+      {
+        "time": 1.500000071246177,
+        "x": 0.21810091752558947,
+        "y": -26.34514793753624,
+        "forward_speed": 12.877271822972649,
+        "heading_error": 0.03471063158789178,
+        "yaw_rate": 0.08726140890415908,
+        "sideslip": -0.004603048433756767,
+        "cross_track": 0.21697351294728476,
+        "command": {
+          "steering": 0.25577064128133115,
+          "throttle": 0.0508692816350535,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.3446000046096742,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.600000211363659,
+          "x": 0.2177570024576789,
+          "y": -27.000512218423804,
+          "heading": -1.5491039323471623,
+          "curvature": -4.653145296355394e-05,
+          "target_speed": 13.009056096170458
+        }
+      },
+      {
+        "time": 1.5500000736210495,
+        "x": 0.2355158650316298,
+        "y": -26.987605720758438,
+        "forward_speed": 12.837549150083913,
+        "heading_error": 0.03379411030423096,
+        "yaw_rate": -0.01833042480256795,
+        "sideslip": -0.009157789086649439,
+        "cross_track": 0.234411060783541,
+        "command": {
+          "steering": 0.15577064128133114,
+          "throttle": 0.0748188136793304,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.42180001037195325,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.6500002113636585,
+          "x": 0.23186401640804066,
+          "y": -27.651187116999623,
+          "heading": -1.5491343386455325,
+          "curvature": -4.67194212441667e-05,
+          "target_speed": 13.024056096170458
+        }
+      },
+      {
+        "time": 1.600000075995922,
+        "x": 0.2480894378386438,
+        "y": -27.628487676382065,
+        "forward_speed": 12.815704314593042,
+        "heading_error": 0.02819797361163978,
+        "yaw_rate": -0.11192272853577925,
+        "sideslip": -0.013484359133247456,
+        "cross_track": 0.2470071784893986,
+        "command": {
+          "steering": 0.055770641281331135,
+          "throttle": 0.05012911248451187,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4178999806754291,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.700000220863148,
+          "x": 0.2660995878612237,
+          "y": -28.269394889693924,
+          "heading": -1.542771857864942,
+          "curvature": -0.0002157444252523741,
+          "target_speed": 12.830704314593042
+        }
+      },
+      {
+        "time": 1.6500000783707947,
+        "x": 0.2540108647663146,
+        "y": -28.268381044268608,
+        "forward_speed": 12.796500838993754,
+        "heading_error": 0.019011604400164472,
+        "yaw_rate": -0.18372737550291524,
+        "sideslip": -0.013455820702520547,
+        "cross_track": 0.2529511155435495,
+        "command": {
+          "steering": -0.04422935871866887,
+          "throttle": 0.0,
+          "brake": 1.9159916293899706e-13,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.42180001037195325,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.750000220863148,
+          "x": 0.28404181437549464,
+          "y": -28.911054301611085,
+          "heading": -1.5429109092209454,
+          "curvature": -0.0002166211918676354,
+          "target_speed": 12.845704314593043
+        }
+      },
+      {
+        "time": 1.7000000807456672,
+        "x": 0.2572110544424504,
+        "y": -28.908173993229866,
+        "forward_speed": 12.79337336979192,
+        "heading_error": 0.009808203478238298,
+        "yaw_rate": -0.18406800969576217,
+        "sideslip": -0.004503042266234664,
+        "cross_track": 0.25617381181531823,
+        "command": {
+          "steering": -0.14422548401781368,
+          "throttle": 0.0,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4268999909982085,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.800000220863149,
+          "x": 0.3019154403424982,
+          "y": -29.553465918647973,
+          "heading": -1.5430506952816172,
+          "curvature": -0.0002175116138364119,
+          "target_speed": 12.860704314593043
+        }
+      },
+      {
+        "time": 1.7500000831205398,
+        "x": 0.2618936785729602,
+        "y": -29.54844480752945,
+        "forward_speed": 12.811226832460493,
+        "heading_error": 0.004661256812197756,
+        "yaw_rate": -0.10293892843147409,
+        "sideslip": 0.004203801471014679,
+        "cross_track": 0.26087895935086164,
+        "command": {
+          "steering": -0.2441107528833608,
+          "throttle": 0.025154355112460128,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.3476000274531543,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.850000220863149,
+          "x": 0.31971978050276795,
+          "y": -30.196629747307075,
+          "heading": -1.5431912264002035,
+          "curvature": -0.0002184160511454704,
+          "target_speed": 12.875704314593044
+        }
+      },
+      {
+        "time": 1.8000000854954123,
+        "x": 0.26892995624803007,
+        "y": -30.189670115709305,
+        "forward_speed": 12.83182539110981,
+        "heading_error": 0.004740960615563949,
+        "yaw_rate": 0.0015940759916093217,
+        "sideslip": 0.009257374235899249,
+        "cross_track": 0.2679377940066368,
+        "command": {
+          "steering": -0.14411075288336078,
+          "throttle": 0.019419689846602067,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.42970001231878996,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.900000230362639,
+          "x": 0.2720328708195316,
+          "y": -30.831628884578695,
+          "heading": -1.565835163374082,
+          "curvature": 0.0003978102227630961,
+          "target_speed": 12.84682539110981
+        }
+      },
+      {
+        "time": 1.850000087870285,
+        "x": 0.28029348934069276,
+        "y": -30.8319850564003,
+        "forward_speed": 12.85396385323883,
+        "heading_error": 0.009499444735083351,
+        "yaw_rate": 0.0951696778700709,
+        "sideslip": 0.012796029767558366,
+        "cross_track": 0.2793239224083537,
+        "command": {
+          "steering": -0.044110752883360776,
+          "throttle": 0.009692021747950159,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4199999966658652,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 4.9500002303626385,
+          "x": 0.27530399014469925,
+          "y": -31.474336828095982,
+          "heading": -1.5655783999658823,
+          "curvature": 0.00039949729042527575,
+          "target_speed": 12.86182539110981
+        }
+      },
+      {
+        "time": 1.9000000902451575,
+        "x": 0.2976983371190727,
+        "y": -31.474698647856712,
+        "forward_speed": 12.857839357788714,
+        "heading_error": 0.01788239129634528,
+        "yaw_rate": 0.16765892326185813,
+        "sideslip": 0.011896608553415521,
+        "cross_track": 0.29675137951576236,
+        "command": {
+          "steering": 0.05588924711663923,
+          "throttle": 0.0,
+          "brake": 2.941958768645138e-15,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4238999681547284,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.000000230362639,
+          "x": 0.2787445942717902,
+          "y": -32.11779389737039,
+          "heading": -1.5653202337684449,
+          "curvature": 0.000401211702387878,
+          "target_speed": 12.876825391109811
+        }
+      },
+      {
+        "time": 1.95000009262003,
+        "x": 0.3172179004177451,
+        "y": -32.11669473350048,
+        "forward_speed": 12.829136974120049,
+        "heading_error": 0.02623697658343893,
+        "yaw_rate": 0.16709169780545213,
+        "sideslip": 0.0029612625162008907,
+        "cross_track": 0.31629352690177903,
+        "command": {
+          "steering": 0.155888062454292,
+          "throttle": 0.0,
+          "brake": 7.427287126472863e-05,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41969999438151717,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.050000230362639,
+          "x": 0.2823559795081371,
+          "y": -32.76200004258023,
+          "heading": -1.5650606441104762,
+          "curvature": 0.0004029542100012756,
+          "target_speed": 12.891825391109812
+        }
+      },
+      {
+        "time": 2.0000000949949026,
+        "x": 0.33457808289676905,
+        "y": -32.75659543275833,
+        "forward_speed": 12.772111263051684,
+        "heading_error": 0.03045955719833593,
+        "yaw_rate": 0.08445160828670381,
+        "sideslip": -0.005349851275505721,
+        "cross_track": 0.3336762197581079,
+        "command": {
+          "steering": 0.1836846141245135,
+          "throttle": 0.0,
+          "brake": 0.0037405429956276996,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4195000510662794,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.100000239862129,
+          "x": 0.35395657087173804,
+          "y": -33.39528207981247,
+          "heading": -1.5405570149346401,
+          "curvature": -0.0002896291519709169,
+          "target_speed": 12.787111263051685
+        }
+      },
+      {
+        "time": 2.050000097369775,
+        "x": 0.3491342291235924,
+        "y": -33.39416790008545,
+        "forward_speed": 12.736157813713358,
+        "heading_error": 0.029441716466344747,
+        "yaw_rate": -0.020356813672935754,
+        "sideslip": -0.009286140611246175,
+        "cross_track": 0.3482547944615693,
+        "command": {
+          "steering": 0.0836846141245135,
+          "throttle": 0.0,
+          "brake": 0.0038583597051285745,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4200999974273145,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.150000239862129,
+          "x": 0.37323913451906376,
+          "y": -34.0347219714282,
+          "heading": -1.5407431162969423,
+          "curvature": -0.0002909058485263079,
+          "target_speed": 12.802111263051685
+        }
+      },
+      {
+        "time": 2.1000000997446477,
+        "x": 0.35932876192964613,
+        "y": -34.02842849493027,
+        "forward_speed": 12.640778981181073,
+        "heading_error": 0.024005948351400352,
+        "yaw_rate": -0.10871535713518551,
+        "sideslip": -0.012141293828962278,
+        "cross_track": 0.35847163924211023,
+        "command": {
+          "steering": -0.016315385875486504,
+          "throttle": 0.006069334643753594,
+          "brake": 0.0,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4681000136770308,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.2000002398621294,
+          "x": 0.392424827974573,
+          "y": -34.67491511396063,
+          "heading": -1.5409302672854472,
+          "curvature": -0.0002922040094140511,
+          "target_speed": 12.817111263051686
+        }
+      },
+      {
+        "time": 2.1500001021195203,
+        "x": 0.364236569032073,
+        "y": -34.659773379564285,
+        "forward_speed": 12.624067763957184,
+        "heading_error": 0.01577252347318403,
+        "yaw_rate": -0.16466848974299286,
+        "sideslip": -0.010156025778470192,
+        "cross_track": 0.36340165575361816,
+        "command": {
+          "steering": -0.11631538587548651,
+          "throttle": 0.0,
+          "brake": 2.2567333646955092e-14,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.5413999897427857,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.250000239862129,
+          "x": 0.41151269284149905,
+          "y": -35.31586151368681,
+          "heading": -1.5411184840037693,
+          "curvature": -0.0002935242471860142,
+          "target_speed": 12.832111263051686
+        }
+      },
+      {
+        "time": 2.200000104494393,
+        "x": 0.3684291447279975,
+        "y": -35.29094460606575,
+        "forward_speed": 12.634981442815095,
+        "heading_error": 0.00859510660934415,
+        "yaw_rate": -0.14354833045861778,
+        "sideslip": 1.6939530182939474e-05,
+        "cross_track": 0.36761643475013095,
+        "command": {
+          "steering": -0.21631538587548652,
+          "throttle": 0.0,
+          "brake": 0.012180642684731853,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4057000041939318,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.300000249361619,
+          "x": 0.3739050941328534,
+          "y": -35.92304495818247,
+          "heading": -1.5620304862133791,
+          "curvature": 0.0003257460373624905,
+          "target_speed": 12.649981442815095
+        }
+      },
+      {
+        "time": 2.2500001068692654,
+        "x": 0.37548065558075905,
+        "y": -35.922554060816765,
+        "forward_speed": 12.641584697701004,
+        "heading_error": 0.006092832768493928,
+        "yaw_rate": -0.05004547443996307,
+        "sideslip": 0.007087344559313863,
+        "cross_track": 0.37469016431767876,
+        "command": {
+          "steering": -0.16209150666473246,
+          "throttle": 0.0,
+          "brake": 0.02046605280082495,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4249999765306711,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.350000249361619,
+          "x": 0.37951822663712587,
+          "y": -36.55589413650223,
+          "heading": -1.561823390087519,
+          "curvature": 0.00032723117437852126,
+          "target_speed": 12.664981442815096
+        }
+      },
+      {
+        "time": 2.300000109244138,
+        "x": 0.38590090768411756,
+        "y": -36.55440227687359,
+        "forward_speed": 12.641052505300399,
+        "heading_error": 0.00876642873035438,
+        "yaw_rate": 0.05347191669742042,
+        "sideslip": 0.010515489702452996,
+        "cross_track": 0.38513264353286986,
+        "command": {
+          "steering": -0.062091506664732454,
+          "throttle": 0.0,
+          "brake": 0.02731645201689364,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41390000842511654,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.40000024936162,
+          "x": 0.38526960794442183,
+          "y": -37.18949210442642,
+          "heading": -1.5616150911760223,
+          "curvature": 0.0003287421053826118,
+          "target_speed": 12.679981442815096
+        }
+      },
+      {
+        "time": 2.3500001116190106,
+        "x": 0.4010960357263684,
+        "y": -37.185652911663055,
+        "forward_speed": 12.617491812689488,
+        "heading_error": 0.015524751410071147,
+        "yaw_rate": 0.1351664471742647,
+        "sideslip": 0.01098387936271399,
+        "cross_track": 0.4003499776623213,
+        "command": {
+          "steering": 0.03790849333526755,
+          "throttle": 0.0,
+          "brake": 0.03179847247844094,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41770003736019135,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.4500002493616195,
+          "x": 0.39116031838510623,
+          "y": -37.82383882465343,
+          "heading": -1.5614055703665988,
+          "curvature": 0.0003302795915293969,
+          "target_speed": 12.694981442815097
+        }
+      },
+      {
+        "time": 2.400000113993883,
+        "x": 0.4195132404565811,
+        "y": -37.815241888165474,
+        "forward_speed": 12.57394362977549,
+        "heading_error": 0.023433581390646552,
+        "yaw_rate": 0.1581765920985231,
+        "sideslip": 0.006102410143176271,
+        "cross_track": 0.4187893300240263,
+        "command": {
+          "steering": 0.13786267119399817,
+          "throttle": 0.0,
+          "brake": 0.09414970513407862,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.33569999504834414,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.500000258861109,
+          "x": 0.43414619519098674,
+          "y": -38.441768211341945,
+          "heading": -1.5474918404807787,
+          "curvature": -0.00014986047465146319,
+          "target_speed": 12.49394362977549
+        }
+      },
+      {
+        "time": 2.4500001163687557,
+        "x": 0.43699659081175923,
+        "y": -38.44104354083538,
+        "forward_speed": 12.466001914817891,
+        "heading_error": 0.028696456803743775,
+        "yaw_rate": 0.10525750326249021,
+        "sideslip": -0.004290314464988665,
+        "cross_track": 0.43629469478102606,
+        "command": {
+          "steering": 0.2378609883301025,
+          "throttle": 0.0,
+          "brake": 0.11045945714137773,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.34629995934665203,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.550000258861109,
+          "x": 0.4486276107041923,
+          "y": -39.06429698028365,
+          "heading": -1.5475847162972387,
+          "curvature": -0.00014915085409233,
+          "target_speed": 12.41394362977549
+        }
+      },
+      {
+        "time": 2.5000001187436283,
+        "x": 0.45127091789618134,
+        "y": -39.06066329777241,
+        "forward_speed": 12.32636920513315,
+        "heading_error": 0.029034258196577234,
+        "yaw_rate": 0.006756027535766207,
+        "sideslip": -0.009470672774260717,
+        "cross_track": 0.4505908188029017,
+        "command": {
+          "steering": 0.1378823637282655,
+          "throttle": 0.0,
+          "brake": 0.10907231146021701,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.34849997609853745,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.60000025886111,
+          "x": 0.46295887626074844,
+          "y": -39.68282815729953,
+          "heading": -1.547676556186945,
+          "curvature": -0.00014844077596294368,
+          "target_speed": 12.33394362977549
+        }
+      },
+      {
+        "time": 2.550000121118501,
+        "x": 0.46147294878028333,
+        "y": -39.67379155755043,
+        "forward_speed": 12.208535606838318,
+        "heading_error": 0.024605328941370352,
+        "yaw_rate": -0.0885785808968808,
+        "sideslip": -0.012607969493426636,
+        "cross_track": 0.460814418269483,
+        "command": {
+          "steering": 0.037882363728265506,
+          "throttle": 0.0,
+          "brake": 0.10455448888814302,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4521000082604587,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.65000025886111,
+          "x": 0.47714136535526364,
+          "y": -40.29736170534526,
+          "heading": -1.547767365550644,
+          "curvature": -0.00014773024252243328,
+          "target_speed": 12.25394362977549
+        }
+      },
+      {
+        "time": 2.6000001234933734,
+        "x": 0.4659734023734927,
+        "y": -40.28093135356903,
+        "forward_speed": 12.090443287284424,
+        "heading_error": 0.016393844107395417,
+        "yaw_rate": -0.16422968887900707,
+        "sideslip": -0.010963021475489328,
+        "cross_track": 0.46533622978688405,
+        "command": {
+          "steering": -0.0621176362717345,
+          "throttle": 0.0,
+          "brake": 0.04838698387485798,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.444200006313622,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.7000002683606,
+          "x": 0.475889522403754,
+          "y": -40.885747234535174,
+          "heading": -1.5543673893795829,
+          "curvature": 0.0001161705683315417,
+          "target_speed": 12.105443287284425
+        }
+      },
+      {
+        "time": 2.650000125868246,
+        "x": 0.46878804895095527,
+        "y": -40.88444264233112,
+        "forward_speed": 12.063776061885278,
+        "heading_error": 0.0082168475214619,
+        "yaw_rate": -0.16353992395094075,
+        "sideslip": -0.001607187129478451,
+        "cross_track": 0.4681721066461728,
+        "command": {
+          "steering": -0.16211743644093524,
+          "throttle": 0.0,
+          "brake": 0.03227263797964922,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4140000091865659,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.7500002683605995,
+          "x": 0.4858606195112781,
+          "y": -41.49131231342606,
+          "heading": -1.5542966939383553,
+          "curvature": 0.00011672710678293797,
+          "target_speed": 12.120443287284425
+        }
+      },
+      {
+        "time": 2.7000001282431185,
+        "x": 0.4739751045126468,
+        "y": -41.487222760915756,
+        "forward_speed": 12.049034931918179,
+        "heading_error": 0.004216207959715668,
+        "yaw_rate": -0.08001278743452118,
+        "sideslip": 0.00659577303790515,
+        "cross_track": 0.47338036676716244,
+        "command": {
+          "steering": -0.26211581972295056,
+          "throttle": 0.0,
+          "brake": 0.03042159230744351,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.35170000046491623,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.8000002683606,
+          "x": 0.4958870586726766,
+          "y": -42.09762658120448,
+          "heading": -1.554225567307985,
+          "curvature": 0.00011729380437460176,
+          "target_speed": 12.135443287284426
+        }
+      },
+      {
+        "time": 2.750000130617991,
+        "x": 0.4816686837002635,
+        "y": -42.08981427550316,
+        "forward_speed": 12.043338684252147,
+        "heading_error": 0.005377613617540966,
+        "yaw_rate": 0.02322811205322985,
+        "sideslip": 0.010681852333809291,
+        "cross_track": 0.4810951438778263,
+        "command": {
+          "steering": -0.16211581972295055,
+          "throttle": 0.0,
+          "brake": 0.03455008064654359,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.41640002746134996,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.8500002683606,
+          "x": 0.5059692101370515,
+          "y": -42.704690028679316,
+          "heading": -1.5541540022788856,
+          "curvature": 0.00011787097642870542,
+          "target_speed": 12.150443287284427
+        }
+      },
+      {
+        "time": 2.8000001329928637,
+        "x": 0.4939044862985611,
+        "y": -42.69174012541771,
+        "forward_speed": 12.030249989339882,
+        "heading_error": 0.011154805512399335,
+        "yaw_rate": 0.11554383240912983,
+        "sideslip": 0.014247178094488316,
+        "cross_track": 0.49335212097964903,
+        "command": {
+          "steering": -0.06211581972295055,
+          "throttle": 0.0,
+          "brake": 0.0950026988388259,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4103000392206013,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.90000027786009,
+          "x": 0.5006533518212681,
+          "y": -43.29121463492932,
+          "heading": -1.559400967271537,
+          "curvature": 0.00045992694172883417,
+          "target_speed": 11.950249989339882
+        }
+      },
+      {
+        "time": 2.850000135367736,
+        "x": 0.5126080983318388,
+        "y": -43.29140388965607,
+        "forward_speed": 11.968410555565915,
+        "heading_error": 0.020460091204483444,
+        "yaw_rate": 0.18610570500213552,
+        "sideslip": 0.014131978332340676,
+        "cross_track": 0.5120768279369371,
+        "command": {
+          "steering": 0.037884180277049456,
+          "throttle": 0.0,
+          "brake": 0.11570510058444239,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.43710001045838,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 5.95000027786009,
+          "x": 0.5075204252160961,
+          "y": -43.886687537864034,
+          "heading": -1.5591284403917298,
+          "curvature": 0.00045763418912453396,
+          "target_speed": 11.870249989339882
+        }
+      },
+      {
+        "time": 2.900000137742609,
+        "x": 0.5339189106598496,
+        "y": -43.88618715107441,
+        "forward_speed": 11.83897346477189,
+        "heading_error": 0.029741038039425405,
+        "yaw_rate": 0.18561892788241324,
+        "sideslip": 0.005482538863177991,
+        "cross_track": 0.5334085635013124,
+        "command": {
+          "steering": 0.137881464075095,
+          "throttle": 0.0,
+          "brake": 0.11678127547187689,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.4830000107176602,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 6.0000002778600905,
+          "x": 0.514501622504126,
+          "y": -44.47815883707892,
+          "heading": -1.55885910122302,
+          "curvature": 0.0004553397754952016,
+          "target_speed": 11.790249989339882
+        }
+      },
+      {
+        "time": 2.9500001401174814,
+        "x": 0.5535399690270424,
+        "y": -44.47449681162834,
+        "forward_speed": 11.700411682417966,
+        "heading_error": 0.03512205600552942,
+        "yaw_rate": 0.10762035421038783,
+        "sideslip": -0.003697419514969904,
+        "cross_track": 0.5530503173779759,
+        "command": {
+          "steering": 0.23777305339169127,
+          "throttle": 0.0,
+          "brake": 0.11078745818066527,
+          "parkingbrake": 0.0,
+          "ai_chase": false
+        },
+        "fallback_reason": null,
+        "controller_ms": 0.3453000099398196,
+        "mode": "path_tracking",
+        "next_reference": {
+          "time": 6.05000027786009,
+          "x": 0.5215929082820256,
+          "y": -45.06562853728323,
+          "heading": -1.5585929323825256,
+          "curvature": 0.0004530437067053994,
+          "target_speed": 11.710249989339882
+        }
+      }
+    ]
+  }
+}

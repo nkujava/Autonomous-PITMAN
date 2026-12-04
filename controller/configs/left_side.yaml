@@ -1,0 +1,10 @@
+# Use the Lead's left side for both LINE_UP and the PIT approach.
+side: -1
+chase_distance: 20.0
+chase_reenter_hold: 1.5
+chase_handoff_min_speed: 6.0
+lineup_gap: 0.5
+max_closing_speed: 8.0
+lineup_lookahead_time: 0.75
+entry_hold_time: 0.4
+speed_tolerance: 1.5

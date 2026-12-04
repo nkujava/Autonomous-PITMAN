@@ -1,0 +1,10 @@
+# Approach from the Lead's right, then match speed before the PIT contact phase.
+side: 1
+chase_distance: 20.0
+chase_reenter_hold: 1.5
+chase_handoff_min_speed: 6.0
+chase_speed_margin: 2.0
+lineup_gap: 0.5
+max_closing_speed: 2.0
+entry_hold_time: 0.4
+speed_tolerance: 1.5

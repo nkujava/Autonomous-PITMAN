@@ -6,7 +6,9 @@ import re
 import runpy
 import shutil
 import socket
+import sys
 from dataclasses import dataclass
+from math import radians
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import sleep
@@ -16,6 +18,10 @@ from beamngpy import BeamNGpy, Scenario
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # allow direct execution from Scripts/
+
+from controller.recovery import RecoveryLane, get_recovery_controller  # noqa: E402
+
 HOST = "127.0.0.1"
 PIPELINE = ["cleanup", "setup", "run"]
 PIT_CONFIG_DIR = ROOT / "controller" / "configs"
@@ -34,6 +40,8 @@ class TrialConfig:
     pit_config: Path | None = None
     manual: bool | None = None
     manual_vehicle: str | None = None
+    recovery_controller: str | None = None
+    recovery_lane: RecoveryLane | None = None
 
     @property
     def driven_vehicle(self) -> str:
@@ -67,6 +75,22 @@ def yes_no(key: str, value) -> bool:
     raise ValueError(f"{key} must be y or n.")
 
 
+def read_recovery_lane(data) -> RecoveryLane:
+    if not isinstance(data, dict) or data.keys() != {"origin", "heading_deg", "half_width"}:
+        raise ValueError("recovery_lane must contain origin, heading_deg, and half_width.")
+    origin = data["origin"]
+    if not isinstance(origin, list) or len(origin) != 2:
+        raise ValueError("recovery_lane.origin must be a list of two world coordinates.")
+    values = (*origin, data["heading_deg"], data["half_width"])
+    if any(type(value) not in (int, float) for value in values):
+        raise ValueError("recovery_lane values must be numbers.")
+    try:
+        x, y, heading, half_width = map(float, values)
+    except OverflowError as error:
+        raise ValueError("recovery_lane values must be finite.") from error
+    return RecoveryLane(x, y, radians(heading), half_width)
+
+
 def read_config(path: Path) -> TrialConfig:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
@@ -88,6 +112,10 @@ def read_config(path: Path) -> TrialConfig:
         raise ValueError("replay_on_reset must be true or false.")
 
     pit_config = pit_config_file(data["pit_config"]) if "pit_config" in data else None
+    recovery_controller = data.get("recovery_controller")
+    if "recovery_controller" in data:
+        get_recovery_controller(recovery_controller)
+    recovery_lane = read_recovery_lane(data["recovery_lane"]) if "recovery_lane" in data else None
     if "manuel" in data:
         raise ValueError("Unknown key 'manuel'; did you mean 'manual'?")
     manual = yes_no("manual", data["manual"]) if "manual" in data else None
@@ -107,6 +135,7 @@ def read_config(path: Path) -> TrialConfig:
         data["scenario"], data["trials"], data["pipeline"], data["level"],
         prefab, data["player_vehicle"], script, replay_on_reset=replay_on_reset,
         pit_config=pit_config, manual=manual, manual_vehicle=manual_vehicle,
+        recovery_controller=recovery_controller, recovery_lane=recovery_lane,
     )
 
 
@@ -147,6 +176,10 @@ def run_scenario_script(
     if config.pit_config is not None:
         options["pit_config"] = str(config.pit_config)
         print(f"  PIT config selected by trial config: {config.pit_config.name}", flush=True)
+    if config.recovery_controller is not None:
+        options["recovery_controller"] = config.recovery_controller
+    if config.recovery_lane is not None:
+        options["recovery_lane"] = config.recovery_lane
     if config.manual is not None:
         options["manual"] = config.manual
         print(f"  Manual mode: {'y' if config.manual else 'n'}; "
@@ -204,7 +237,9 @@ def find_beamng_home(override: Path | None) -> Path:
     raise ValueError("Set BNG_HOME or pass --beamng-home with the BeamNG.tech install path.")
 
 
-def run_trials(config: TrialConfig, home: Path, headless: bool) -> None:
+def run_trials(
+    config: TrialConfig, home: Path, headless: bool, *, exit_after_trials: bool = False,
+) -> None:
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
@@ -226,6 +261,8 @@ def run_trials(config: TrialConfig, home: Path, headless: bool) -> None:
             name = f"pitman_{config.scenario}"
             scenario_path = stage_scenario(user_folder, config, name)
             scenario = run_pipeline(beamng, config, name, scenario_path)
+            if exit_after_trials:
+                return
             if config.replay_on_reset:
                 print("Press R in BeamNG.tech to reset and replay the final trial.", flush=True)
             print("BeamNG.tech is still open. Press Ctrl+C in this terminal to close it.", flush=True)
@@ -252,6 +289,10 @@ def main() -> None:
     parser.add_argument("config", type=Path, help="YAML file, such as Configs/att_drive_forward.yaml")
     parser.add_argument("--beamng-home", type=Path, help="BeamNG.tech installation directory")
     parser.add_argument("--headless", action="store_true", help="Run without a simulator window")
+    parser.add_argument(
+        "--exit-after-trials", action="store_true",
+        help="Close BeamNG.tech after the configured trials instead of waiting for replay.",
+    )
     args = parser.parse_args()
 
     try:
@@ -260,7 +301,9 @@ def main() -> None:
     except (ValueError, OSError, yaml.YAMLError) as error:
         parser.error(str(error))
 
-    run_trials(config, home, args.headless)
+    run_trials(
+        config, home, args.headless, exit_after_trials=args.exit_after_trials,
+    )
 
 
 if __name__ == "__main__":
