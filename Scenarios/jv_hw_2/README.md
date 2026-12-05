@@ -13,4 +13,4 @@ py -V:3.12 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
 
 With `manual: n`, lead's AI drives the same route as `jv_hw_1`: up to 60 mph in `limit` mode, in lane. `manual: y` and **R** work as in `jv_hw_1`.
 
-For the experimental high-speed check, run `Configs/jv_hw_2_pit_90mph.yaml`. It uses the same vehicles and route with a 90 mph Lead and a 44 m/s LINE_UP MPC limit. This extrapolates the provisional vehicle model well beyond its calibration range and may lose control; RECOVER remains capped at 30 m/s.
+For the experimental high-speed check, run `Configs/jv_hw_2_pit_90mph.yaml`. It uses the same vehicles and route with a 90 mph Lead and a 44 m/s MPC limit for both `LINE_UP` and `RECOVER`.

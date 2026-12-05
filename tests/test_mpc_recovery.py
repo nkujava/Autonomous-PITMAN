@@ -397,6 +397,57 @@ class MPCRecoveryTest(unittest.TestCase):
         self.assertIsNone(mpc.last_fallback_reason)
         self.assertGreater(command.throttle, 0.70)
 
+    def test_default_vehicle_model_right_side_commands_strong_throttle(self):
+        pursuer = VehicleState(0.0, -10.0, 2.5, 25.0, 0.0, 1.0, 0.0)
+        lead = VehicleState(0.0, 0.0, 0.0, 28.0, 0.0, 1.0, 0.0)
+        planner = RecedingHorizonPlanner(
+            limits=PlannerLimits(
+                max_speed=MAX_MODEL_SPEED,
+                max_acceleration=3.0,
+                max_deceleration=2.5,
+                max_lateral_acceleration=6.0,
+            ),
+        )
+        plan = planner.plan(pursuer, goal=(40.0, 2.5), goal_speed=29.5)
+        self.assertTrue(plan.samples)
+        mpc = MPCRecoveryController(
+            self.config, lane=RecoveryLane(0.0, 0.0, 0.0, half_width=3.5),
+            vehicle_model=None,
+        )
+        command = mpc.command(
+            pursuer, lead, road_heading=0.0, yaw_rate=0.0,
+            lead_slow=False, mode=MPCMode.PATH_TRACKING, path=plan.samples,
+        )
+        self.assertEqual(mpc._prediction_states, 5)
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertGreater(command.throttle, 0.70)
+
+    def test_high_speed_etk800_path_tracking_tracks_gentle_highway_curve(self):
+        speed = 38.0
+        curvature = 0.0025  # ~400 m highway curve radius (~3.6 m/s^2 lateral accel)
+        pursuer = VehicleState(0.0, 0.0, 0.0, speed, 0.0, 1.0, 0.0)
+        lead = VehicleState(0.0, 12.0, 2.5, speed, 0.0, 1.0, 0.0)
+        path = []
+        x = y = heading = 0.0
+        for i in range(1, HORIZON + 1):
+            heading += curvature * speed * CONTROL_PERIOD
+            x += speed * math.cos(heading) * CONTROL_PERIOD
+            y += speed * math.sin(heading) * CONTROL_PERIOD
+            path.append(
+                TrajectorySample(i * CONTROL_PERIOD, x, y, heading, curvature, speed)
+            )
+        mpc = MPCRecoveryController(
+            self.config, lane=RecoveryLane(0.0, 0.0, 0.0, half_width=3.5),
+            path_tracking_max_speed=45.0, vehicle_model="etk800",
+        )
+        command = mpc.command(
+            pursuer, lead, road_heading=0.0, yaw_rate=curvature * speed,
+            lead_slow=False, mode=MPCMode.PATH_TRACKING, path=tuple(path),
+        )
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertLess(command.steering, 0.0)
+        self.assertLessEqual(abs(command.steering), MAX_STEERING_STEP + 1e-9)
+
 
 if __name__ == "__main__":
     unittest.main()
