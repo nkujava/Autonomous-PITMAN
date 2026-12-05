@@ -20,6 +20,11 @@ ANGLE_FIELDS = frozenset({
     "recover_throttle_yaw_rate",
 })
 
+# Fields that accept string values (not converted to numbers).
+STRING_FIELDS = frozenset({
+    "lineup_controller",
+})
+
 
 def resolve_config_path(name_or_path: str | Path) -> Path:
     """A path to an existing file, or a name in controller/configs/ (``.yaml`` optional)."""
@@ -45,7 +50,12 @@ def load_pit_overrides(name_or_path: str | Path) -> dict:
         raise ValueError(f"{path.name}: unknown PitConfig field(s): {', '.join(unknown)}")
     overrides = {}
     for key, value in data.items():
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if key in STRING_FIELDS:
+            if not isinstance(value, str):
+                raise ValueError(f"{path.name}: {key} must be a string, got {value!r}.")
+            overrides[key] = value
+        elif isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{path.name}: {key} must be a number, got {value!r}.")
-        overrides[key] = math.radians(value) if key in ANGLE_FIELDS else value
+        else:
+            overrides[key] = math.radians(value) if key in ANGLE_FIELDS else value
     return overrides

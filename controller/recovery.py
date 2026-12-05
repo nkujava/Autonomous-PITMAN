@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from math import cos, isfinite, sin
+from math import atan2, copysign, cos, isfinite, sin
 from typing import TYPE_CHECKING, Protocol
 
 from .control import Command, SpeedPI, clamp, wrap_angle
@@ -25,9 +25,10 @@ class RecoveryLane:
     y: float
     heading: float
     half_width: float
+    curvature: float = 0.0
 
     def __post_init__(self) -> None:
-        if not all(isfinite(v) for v in (self.x, self.y, self.heading, self.half_width)):
+        if not all(isfinite(v) for v in (self.x, self.y, self.heading, self.half_width, self.curvature)):
             raise ValueError("Recovery lane values must be finite.")
         if self.half_width <= 0.0:
             raise ValueError("Recovery lane half_width must be positive.")
@@ -55,7 +56,7 @@ def heading_hold_steering(heading_error: float, yaw_rate: float, config: PitConf
 
 
 class PDRecoveryController:
-    """Baseline PD heading hold with braking and PI speed matching."""
+    """PD heading hold with optional lane keeping (cross-track + boundary) and PI speed matching."""
 
     def __init__(self, config: PitConfig) -> None:
         self.config = config
@@ -72,6 +73,23 @@ class PDRecoveryController:
         c = self.config
         error = wrap_angle(pursuer.heading - road_heading)
         steering = heading_hold_steering(error, yaw_rate, c)
+
+        # Lane keeping: cross-track feedback + boundary gain boost
+        if lane is not None:
+            cross_track = lane.cross_track_error(pursuer.x, pursuer.y)
+            # Cross-track feedback (positive cross_track = right of center -> steer left/negative)
+            steering -= c.recover_cross_track_gain * cross_track
+            # Boundary gain boost: increase steering toward center when near edges
+            boundary_ratio = abs(cross_track) / max(lane.half_width, 0.1)
+            if boundary_ratio > c.recover_boundary_threshold:
+                boundary_gain = (boundary_ratio - c.recover_boundary_threshold) / (1.0 - c.recover_boundary_threshold)
+                steering -= copysign(c.recover_boundary_gain * boundary_gain, cross_track)
+            # Curvature feedforward if lane has curvature
+            if lane.curvature != 0.0:
+                steering -= atan2(c.recover_wheelbase * lane.curvature, 1.0)
+
+        steering = clamp(steering, -c.max_steering, c.max_steering)
+
         if lead_slow:
             return Command(steering, 0.0, c.recover_slow_brake)
         if abs(yaw_rate) > c.recover_throttle_yaw_rate:

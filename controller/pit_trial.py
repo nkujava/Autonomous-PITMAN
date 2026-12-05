@@ -7,11 +7,15 @@ does not import BeamNGpy itself.
 from __future__ import annotations
 
 from math import atan2, dist, hypot, isfinite, pi
+import time
 from time import sleep
-from typing import Callable
+from typing import Callable, Optional
 
 from .control import Command, wrap_angle
 from .config_loader import load_pit_overrides, resolve_config_path
+from .metrics import (
+    MetricsCollector, PitMetrics, TrialMetrics, compute_trial_summary, create_trial_collector, ConsoleSink
+)
 from .pit_state_machine import PitConfig, PitStateMachine, State, VehicleState, YawRateEstimator
 from .recovery import DEFAULT_RECOVERY_CONTROLLER, RecoveryLane
 
@@ -124,6 +128,7 @@ def run_pit_trial(
     focus: str | None = None,
     realtime: bool = False,
     abort: Callable[[], bool] | None = None,
+    metrics_collector: Optional[MetricsCollector] = None,
     **config_overrides,
 ) -> PitStateMachine:
     """Step the simulator until the machine reaches STOP and parks, or ``timeout`` s.
@@ -159,6 +164,12 @@ def run_pit_trial(
         config, recovery_controller=recovery_controller, recovery_lane=recovery_lane,
     )
     print(f"  Recovery controller: {recovery_controller}", flush=True)
+
+    # Initialize metrics collector if provided
+    trial_id = f"trial_{int(time.time())}"
+    if metrics_collector is None:
+        metrics_collector = MetricsCollector([ConsoleSink()])
+    trial = metrics_collector.start_trial(trial_id)
     lineup_mpc = None
     lineup_planner = None
     if recovery_controller == "mpc":
@@ -330,6 +341,19 @@ def run_pit_trial(
                 pursuer_state, lead_state, road_lane=road_lane,
                 lineup_lateral_speed_limit=lineup_lateral_speed_limit,
             )
+
+            # Record metrics
+            trial.add_sample("pursuer_speed_m_s", pursuer_state.forward_speed, "m/s")
+            trial.add_sample("lead_speed_m_s", lead_state.forward_speed, "m/s")
+            trial.add_sample("pursuer_yaw_rate_deg_s", yaw_rate * 180 / pi, "deg/s")
+            trial.add_sample("pursuer_sideslip_deg", pursuer_state.sideslip() * 180 / pi, "deg")
+            trial.add_sample("steering_cmd", cmd.steering, "norm")
+            trial.add_sample("throttle_cmd", cmd.throttle, "norm")
+            trial.add_sample("brake_cmd", cmd.brake, "norm")
+            if road_lane is not None:
+                ct = road_lane.cross_track_error(pursuer_state.x, pursuer_state.y)
+                trial.add_sample("cross_track_error_m", ct, "m")
+                trial.add_sample("heading_error_deg", wrap_angle(pursuer_state.heading - road_lane.heading) * 180 / pi, "deg")
             if machine.state is State.LINE_UP:
                 phase = machine.lineup_phase
                 if phase != lineup_phase:
@@ -479,6 +503,12 @@ def run_pit_trial(
             for t in new_transitions:
                 print(f"  t={t.time - start:6.2f}s {t.source.value} -> {t.target.value} "
                       f"({t.reason})", flush=True)
+                trial.add_event("state_transition",
+                    source=t.source.value, target=t.target.value, reason=t.reason,
+                    timestamp=t.time - start)
+                if t.source is State.LINE_UP and t.target == State.PIT:
+                    trial.add_event("pit_attempt", attempt=machine.pit_attempts,
+                        timestamp=t.time - start)
                 if t.source is State.LINE_UP and lineup_peak_speed > 0.0:
                     print(
                         f"  LINE_UP peaks: speed={lineup_peak_speed:.1f} m/s, "
@@ -515,6 +545,11 @@ def run_pit_trial(
             )
         if not machine.done:
             print("  WARNING: timed out before reaching STOP.", flush=True)
+
+        # Compute and record trial summary
+        summary = compute_trial_summary(trial)
+        trial.summary = summary
+        metrics_collector.end_trial(summary)
     finally:
         if ai_active and not aborted:
             pursuer.ai.set_mode("disabled")
