@@ -14,4 +14,9 @@ _route = runpy.run_path(str(_JV_HW_1 / "drive_to_southern_highway.py"))["run"]
 
 LEAD_START_MPH = 30
 
-run = runpy.run_path(str(_JV_HW_1 / "pit.py"))["make_run"](_route, lead_start_mph=LEAD_START_MPH)
+run = runpy.run_path(str(_JV_HW_1 / "pit.py"))["make_run"](
+    _route,
+    lead_start_mph=LEAD_START_MPH,
+    lineup_mpc_max_speed=45.0,
+    recovery_mpc_max_speed=45.0,
+)

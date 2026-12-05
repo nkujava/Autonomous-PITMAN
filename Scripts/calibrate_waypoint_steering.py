@@ -91,7 +91,7 @@ def main() -> None:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
     runs = []
-    with TemporaryDirectory(prefix="waypoint-steering-") as user:
+    with TemporaryDirectory(prefix="waypoint-steering-", ignore_cleanup_errors=True) as user:
         bng = BeamNGpy(HOST, port, home=str(args.beamng_home.resolve()), user=user,
                        headless=args.headless, socket_timeout=120)
         try:

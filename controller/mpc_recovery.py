@@ -43,6 +43,18 @@ THROTTLE_GAIN, BRAKE_GAIN = 3.0, 6.0  # estimated m/s² per unit input
 SOLVER_TIME_LIMIT = 0.040  # s
 SOLVED = osqp.constant("OSQP_SOLVED")
 
+# Mirrored ETK 800 pulse runs on tech_ground at 20 Hz. Each row predicts next-tick
+# [lateral_speed, yaw_rate] from [lateral_speed, yaw_rate, previous_steering, steering].
+ETK800_SPEED_KNOTS = (10.2923, 15.3253, 19.8952, 23.5359, 27.1245, 29.8884)
+ETK800_RESPONSE = np.array([
+    [[0.470610, -0.093969, -0.856124, -0.305942], [0.615619, 0.255609, -0.291131, 0.000029]],
+    [[0.417617, -0.316076, -0.904563, -0.421004], [0.488201, 0.616519, -0.321726, -0.014402]],
+    [[0.544673, -0.716680, -0.653727, -0.477225], [0.252630, 0.841775, -0.587813, 0.027583]],
+    [[0.580842, -0.846546, -0.600612, -0.448995], [0.201712, 0.872723, -0.713009, 0.047257]],
+    [[0.671632, -1.065307, -0.287387, -0.521321], [0.134743, 0.910174, -0.785712, 0.087732]],
+    [[0.611500, -1.173012, -0.271310, -0.557772], [0.150692, 0.930349, -0.770829, 0.083956]],
+])
+
 
 class MPCMode(str, Enum):
     PATH_TRACKING = "path_tracking"
@@ -83,6 +95,22 @@ def _smooth_prediction_model(model_speed: float = MODEL_SPEED) -> tuple[np.ndarr
     return a, b
 
 
+def _etk800_prediction_model(model_speed: float) -> tuple[np.ndarray, np.ndarray]:
+    """Use the 6-state ETK 800 steering-lag fit across 10–45 m/s."""
+    base_a, base_b = _prediction_model(model_speed)
+    if model_speed < 10.0:
+        return base_a, base_b
+    index = int(np.clip(np.searchsorted(ETK800_SPEED_KNOTS, model_speed), 1, len(ETK800_SPEED_KNOTS) - 1))
+    lo, hi = ETK800_SPEED_KNOTS[index - 1], ETK800_SPEED_KNOTS[index]
+    fraction = float(np.clip((model_speed - lo) / (hi - lo), 0.0, 1.0))
+    response = ETK800_RESPONSE[index - 1] + fraction * (ETK800_RESPONSE[index] - ETK800_RESPONSE[index - 1])
+    a, b = np.zeros((6, 6)), np.zeros((6, 2))
+    a[:5, :5], b[:5] = base_a, base_b
+    a[2:4, 2:4], a[2:4, 5], b[2:4, 0] = response[:, :2], response[:, 2], response[:, 3]
+    b[5, 0] = 1.0
+    return a, b
+
+
 class MPCRecoveryController:
     """Use one QP for a planned path or a straight stabilization reference."""
 
@@ -90,6 +118,8 @@ class MPCRecoveryController:
         self, config: PitConfig, *, lane: RecoveryLane | None = None,
         smooth_recovery: bool = False,
         path_tracking_max_speed: float = MAX_MODEL_SPEED,
+        recovery_max_speed: float = MAX_MODEL_SPEED,
+        vehicle_model: str | None = None,
     ) -> None:
         if (not math.isfinite(path_tracking_max_speed)
                 or not MAX_MODEL_SPEED <= path_tracking_max_speed <= MAX_EXPERIMENTAL_PATH_SPEED):
@@ -97,10 +127,18 @@ class MPCRecoveryController:
                 f"path_tracking_max_speed must be between {MAX_MODEL_SPEED:g} and "
                 f"{MAX_EXPERIMENTAL_PATH_SPEED:g} m/s."
             )
+        if (not math.isfinite(recovery_max_speed)
+                or not MAX_MODEL_SPEED <= recovery_max_speed <= MAX_EXPERIMENTAL_PATH_SPEED):
+            raise ValueError(
+                f"recovery_max_speed must be between {MAX_MODEL_SPEED:g} and "
+                f"{MAX_EXPERIMENTAL_PATH_SPEED:g} m/s."
+            )
         self.config = config
         self._configured_lane = lane
         self._smooth_recovery = smooth_recovery
         self._path_tracking_max_speed = path_tracking_max_speed
+        self._recovery_max_speed = recovery_max_speed
+        self._vehicle_model = vehicle_model
         self._model_speed = MODEL_SPEED
         self._max_steering = clamp(config.max_steering, 0.0, 1.0)
         self._min_accel = -BRAKE_GAIN * clamp(
@@ -129,10 +167,11 @@ class MPCRecoveryController:
         self._solver.warm_start(x=np.zeros(3 * HORIZON), y=np.zeros(6 * HORIZON))
 
     def _prediction_matrices(self) -> tuple[np.ndarray, np.ndarray]:
-        return (
-            _smooth_prediction_model(self._model_speed) if self._smooth_recovery
-            else _prediction_model(self._model_speed)
-        )
+        if self._smooth_recovery:
+            return _smooth_prediction_model(self._model_speed)
+        if self._vehicle_model == "etk800":
+            return _etk800_prediction_model(self._model_speed)
+        return _prediction_model(self._model_speed)
 
     def _build_problem(self) -> None:
         """Precompute the quadratic program and its fixed constraint matrices."""
@@ -156,9 +195,13 @@ class MPCRecoveryController:
             input_cost = np.diag(np.tile([3.0, 0.50], HORIZON))
             delta_weights = np.tile([7.0, 0.40], HORIZON)
         else:
-            state_weights = np.tile([5.0, 12.0, 15.0, 25.0, 0.5] + [0.0] * (states - 5), HORIZON)
-            input_cost = np.diag(np.tile([1.0, 0.35], HORIZON))
-            delta_weights = np.tile([6.0, 0.25], HORIZON)
+            speed_scale = max(1.0, self._model_speed / MODEL_SPEED)
+            state_weights = np.tile(
+                [5.0, 12.0, 15.0 / speed_scale, 25.0, 0.5] + [0.0] * (states - 5),
+                HORIZON,
+            )
+            input_cost = np.diag(np.tile([1.0 * speed_scale**2, 0.35], HORIZON))
+            delta_weights = np.tile([6.0 * speed_scale**2, 0.25], HORIZON)
         delta = np.eye(n_inputs) - np.eye(n_inputs, k=-2)
         weighted_input_map = input_map.T * state_weights
         self._reference_cost = -2.0 * weighted_input_map
@@ -353,10 +396,12 @@ class MPCRecoveryController:
             return self._fallback(lead_slow, "invalid vehicle state")
         if mode not in (MPCMode.RECOVERY, MPCMode.PATH_TRACKING):
             return self._fallback(lead_slow, "unknown MPC mode")
-        steering_step = (
-            self._path_tracking_steering_step(speed)
-            if mode == MPCMode.PATH_TRACKING else MAX_STEERING_STEP
-        )
+        if mode == MPCMode.PATH_TRACKING:
+            steering_step = self._path_tracking_steering_step(speed)
+        elif speed > MAX_MODEL_SPEED:
+            steering_step = MAX_STEERING_STEP * min(1.0, MAX_MODEL_SPEED / max(speed, 1.0))
+        else:
+            steering_step = MAX_STEERING_STEP
         if mode == MPCMode.PATH_TRACKING:
             self._clear_steering_hold()
         smooth = self._smooth_recovery
@@ -384,11 +429,11 @@ class MPCRecoveryController:
         sideslip = pursuer.sideslip(c.min_slip_speed)
         mode_max_speed = (
             self._path_tracking_max_speed
-            if mode == MPCMode.PATH_TRACKING else MAX_MODEL_SPEED
+            if mode == MPCMode.PATH_TRACKING else self._recovery_max_speed
         )
         if mode == MPCMode.RECOVERY:
             target_speed = (0.0 if lead_slow else
-                            clamp(lead_speed, MIN_MODEL_SPEED, MAX_MODEL_SPEED))
+                            clamp(lead_speed, MIN_MODEL_SPEED, mode_max_speed))
         else:
             target_speed = clamp(lead_speed, 0.0, mode_max_speed)
             if (path is not None and len(path) > 0

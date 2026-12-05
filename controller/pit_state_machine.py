@@ -300,6 +300,8 @@ class PitStateMachine:
         self, config: PitConfig | None = None, *,
         recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
         recovery_lane: RecoveryLane | None = None,
+        recovery_max_speed: float | None = None,
+        vehicle_model: str | None = None,
     ) -> None:
         self.config = config or PitConfig()
         if self.config.side not in (-1, 1):
@@ -354,7 +356,11 @@ class PitStateMachine:
         self._lineup_stabilization_commanded = False
         self._lineup_staging = True
         self._lineup_speed = SpeedPI(self.config)
-        self._recovery = get_recovery_controller(recovery_controller, lane=recovery_lane)(self.config)
+        self._recovery = get_recovery_controller(
+            recovery_controller, lane=recovery_lane,
+            recovery_max_speed=recovery_max_speed,
+            vehicle_model=vehicle_model,
+        )(self.config)
 
     # ------------------------------------------------------------------ helpers
 

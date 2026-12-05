@@ -86,6 +86,26 @@ class LineupRoadGuardTest(unittest.TestCase):
         self.assertEqual(corrected.throttle, 0.0)
         self.assertGreaterEqual(corrected.brake, self.config.recover_brake)
 
+    def test_road_guard_ignores_distant_path_samples_beyond_mpc_horizon(self):
+        state = VehicleState(0.0, 0.0, 0.0, 35.0, 0.0, 1.0, 0.0)
+        command = Command(steering=0.05, throttle=0.5)
+        path = tuple(
+            TrajectorySample(0.05 * i, 1.75 * i, 0.0 if i <= 20 else 3.0, 0.0, 0.0, 35.0)
+            for i in range(1, 30)
+        )
+
+        corrected, guarded = _lineup_road_guard(state, command, self.lane, self.config, path)
+
+        self.assertFalse(guarded)
+        self.assertEqual(corrected, command)
+
+    def test_road_guard_tapers_steering_limit_at_high_speed(self):
+        state = VehicleState(0.0, 0.0, 4.0, 40.0, 0.0, 1.0, 0.0)
+        corrected, guarded = _lineup_road_guard(state, Command(throttle=0.5), self.lane, self.config)
+
+        self.assertTrue(guarded)
+        self.assertLessEqual(abs(corrected.steering), self.config.max_steering * (15.0 / 40.0) + 1e-9)
+
     def test_all_scenario_configs_load(self):
         for config_path in sorted((ROOT / "Configs").glob("*.yaml")):
             with self.subTest(config=config_path.name):

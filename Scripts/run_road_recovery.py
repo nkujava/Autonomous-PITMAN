@@ -190,7 +190,7 @@ def run_comparison(args: argparse.Namespace, log: RunTelemetry) -> None:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
     results = {}
-    with TemporaryDirectory(prefix="road-recovery-") as user:
+    with TemporaryDirectory(prefix="road-recovery-", ignore_cleanup_errors=True) as user:
         bng = BeamNGpy(HOST, port, home=str(home), user=user, headless=args.headless, socket_timeout=120)
         try:
             print(f"Loading {LEVEL} for the single-car recovery comparison.", flush=True)

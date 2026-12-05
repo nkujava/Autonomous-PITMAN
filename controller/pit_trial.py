@@ -97,7 +97,7 @@ def _lineup_road_guard(
         + 0.5 * pursuer.forward_speed * yaw_rate * horizon**2
     )
     path_offset = next(
-        (lane.cross_track_error(sample.x, sample.y) for sample in path
+        (lane.cross_track_error(sample.x, sample.y) for sample in path[:20]
          if abs(lane.cross_track_error(sample.x, sample.y)) > lane.half_width),
         None,
     )
@@ -105,17 +105,15 @@ def _lineup_road_guard(
             and path_offset is None):
         return command, False
 
-    correction_horizon = horizon
     if abs(offset) > lane.half_width:
         target_offset = (1.0 if offset >= 0.0 else -1.0) * safe_half_width * 0.65
     elif path_offset is not None:
         target_offset = (1.0 if path_offset >= 0.0 else -1.0) * safe_half_width * 0.65
     else:
         target_offset = clamp(
-            offset - lateral_speed * correction_horizon
-            - 0.5 * pursuer.forward_speed * yaw_rate * correction_horizon**2,
-            -safe_half_width * 0.65,
-            safe_half_width * 0.65,
+            offset * 0.5,
+            -safe_half_width * 0.5,
+            safe_half_width * 0.5,
         )
     station = (
         (pursuer.x - lane.x) * cos(lane.heading)
@@ -128,7 +126,11 @@ def _lineup_road_guard(
     to_x, to_y = aim_x - pursuer.x, aim_y - pursuer.y
     angle = atan2(pursuer.hx * to_y - pursuer.hy * to_x,
                   pursuer.hx * to_x + pursuer.hy * to_y)
-    steering = clamp(-config.steer_gain * angle, -config.max_steering, config.max_steering)
+    max_guard_steering = min(
+        config.max_steering,
+        config.max_steering * 15.0 / max(pursuer.forward_speed, 15.0),
+    )
+    steering = clamp(-config.steer_gain * angle, -max_guard_steering, max_guard_steering)
     return Command(
         steering=steering,
         throttle=0.0,
@@ -185,6 +187,7 @@ def run_pit_trial(
     recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
     recovery_lane: RecoveryLane | None = None,
     lineup_mpc_max_speed: float | None = None,
+    recovery_mpc_max_speed: float | None = None,
     focus: str | None = None,
     realtime: bool = False,
     abort: Callable[[], bool] | None = None,
@@ -221,8 +224,12 @@ def run_pit_trial(
           f"Pursuer {getattr(pursuer, 'model', '?')} {pursuer_size[0]:.2f}x{pursuer_size[1]:.2f} m; "
           f"line-up {config.lineup_behind:.2f} m behind, {config.lineup_lateral:.2f} m to the "
           f"{'right' if config.side > 0 else 'left'}", flush=True)
+    pursuer_model = getattr(pursuer, "model", None)
+    mpc_vehicle_model = "etk800" if pursuer_model == "etk800" else None
     machine = PitStateMachine(
         config, recovery_controller=recovery_controller, recovery_lane=recovery_lane,
+        recovery_max_speed=recovery_mpc_max_speed,
+        vehicle_model=mpc_vehicle_model,
     )
     print(f"  Recovery controller: {recovery_controller}", flush=True)
     lineup_mpc = None
@@ -249,6 +256,7 @@ def run_pit_trial(
                 f"lineup_mpc_max_speed must be greater than {MAX_MODEL_SPEED:g} and "
                 f"at most {MAX_EXPERIMENTAL_PATH_SPEED:g} m/s."
             )
+        active_recovery_max_speed = recovery_mpc_max_speed or MAX_MODEL_SPEED
         path_tracking_max_speed = lineup_mpc_max_speed or MAX_MODEL_SPEED
         planner_max_speed = (
             max(LINEUP_PLANNER_MAX_SPEED, path_tracking_max_speed + 1.0)
@@ -271,9 +279,10 @@ def run_pit_trial(
             config,
             lane=RecoveryLane(0.0, 0.0, 0.0, half_width=lineup_lane_width),
             path_tracking_max_speed=path_tracking_max_speed,
+            vehicle_model=mpc_vehicle_model,
         )
         print(
-            f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{MAX_MODEL_SPEED:.1f} m/s; "
+            f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{active_recovery_max_speed:.1f} m/s; "
             f"LINE_UP MPC envelope: {MIN_MODEL_SPEED:.1f}-{path_tracking_max_speed:.1f} m/s "
             f"({MIN_MODEL_SPEED * 2.23694:.0f}-{path_tracking_max_speed * 2.23694:.0f} mph); "
             f"planner range: 0.0-{planner_max_speed:.1f} m/s. "

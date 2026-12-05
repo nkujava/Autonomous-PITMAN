@@ -347,6 +347,32 @@ class MPCRecoveryTest(unittest.TestCase):
         self.assertIn("below MPC model speed range", self.mpc.last_fallback_reason)
         self.assertGreater(command.throttle, 0.0)
 
+    def test_etk800_model_uses_six_state_lag_and_extended_recovery_speed(self):
+        speed = 40.0
+        mpc = MPCRecoveryController(
+            self.config, lane=self.lane,
+            path_tracking_max_speed=45.0,
+            recovery_max_speed=45.0,
+            vehicle_model="etk800",
+        )
+        command = mpc.command(
+            car(speed=speed, y=-2.0), car(speed=speed),
+            road_heading=0.0, yaw_rate=0.0, lead_slow=False, mode=MPCMode.RECOVERY,
+        )
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertEqual(mpc._prediction_states, 6)
+        self.assertEqual(mpc._model_speed, 40.0)
+        self.assertLess(command.steering, 0.0)
+        self.assertLessEqual(abs(command.steering), MAX_STEERING_STEP * (MAX_MODEL_SPEED / speed) + 1e-9)
+
+    def test_high_speed_mpc_increases_steering_damping_weights(self):
+        low = MPCRecoveryController(self.config, lane=self.lane)
+        high = MPCRecoveryController(
+            self.config, lane=self.lane, path_tracking_max_speed=45.0, recovery_max_speed=45.0,
+        )
+        high._update_model_speed(36.0, 45.0)
+        self.assertGreater(abs(high._previous_cost[0, 0]), abs(low._previous_cost[0, 0]))
+
 
 if __name__ == "__main__":
     unittest.main()

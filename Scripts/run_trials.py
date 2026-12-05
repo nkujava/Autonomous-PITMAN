@@ -260,7 +260,7 @@ def run_trials(
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
 
-    with TemporaryDirectory(prefix="pitman-") as temp:
+    with TemporaryDirectory(prefix="pitman-", ignore_cleanup_errors=True) as temp:
         sandbox = Path(temp).resolve()
         beamng = BeamNGpy(
             HOST, port, home=str(home), user=str(sandbox), headless=headless, socket_timeout=240

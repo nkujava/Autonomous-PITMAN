@@ -169,7 +169,7 @@ def main() -> None:
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
-    with TemporaryDirectory(prefix="lane-preview-") as user_path:
+    with TemporaryDirectory(prefix="lane-preview-", ignore_cleanup_errors=True) as user_path:
         bng = BeamNGpy(HOST, port, home=str(home), user=user_path, headless=args.headless, socket_timeout=120)
         try:
             print(f"Starting a dedicated BeamNG.tech instance for {LEVEL}.", flush=True)

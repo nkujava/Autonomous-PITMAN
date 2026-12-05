@@ -31,7 +31,7 @@ METRES_PER_SECOND_PER_MPH = 0.44704
 
 def make_run(
     start_lead_ai, lead_start_mph=None, *, timeout_seconds=TIMEOUT_SECONDS,
-    lineup_mpc_max_speed=None,
+    lineup_mpc_max_speed=None, recovery_mpc_max_speed=None,
 ):
     """Build a run() whose manual: n mode starts Lead with ``start_lead_ai(beamng, scenario, trial)``.
 
@@ -63,6 +63,7 @@ def make_run(
                           pit_config=pit_config, recovery_controller=recovery_controller,
                           recovery_lane=recovery_lane, trial_sample=trial_sample,
                           lineup_mpc_max_speed=lineup_mpc_max_speed,
+                          recovery_mpc_max_speed=recovery_mpc_max_speed,
                           focus="lead", realtime=True,
                           abort=reset_requested)
         else:
@@ -73,6 +74,7 @@ def make_run(
                           pit_config=pit_config, recovery_controller=recovery_controller,
                           recovery_lane=recovery_lane, trial_sample=trial_sample,
                           lineup_mpc_max_speed=lineup_mpc_max_speed,
+                          recovery_mpc_max_speed=recovery_mpc_max_speed,
                           abort=reset_requested)
 
     return run

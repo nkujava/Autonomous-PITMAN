@@ -276,7 +276,7 @@ def launch_trial(
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
-    with TemporaryDirectory(prefix="mpc-recovery-") as user_path:
+    with TemporaryDirectory(prefix="mpc-recovery-", ignore_cleanup_errors=True) as user_path:
         bng = BeamNGpy(HOST, port, home=str(home), user=user_path,
                        headless=headless, socket_timeout=120)
         try:
