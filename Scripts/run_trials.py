@@ -8,6 +8,7 @@ import shutil
 import socket
 import sys
 from dataclasses import dataclass
+from functools import partial
 from math import radians
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,7 +21,8 @@ from beamngpy import BeamNGpy, Scenario
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # allow direct execution from Scripts/
 
-from controller.recovery import RecoveryLane, get_recovery_controller  # noqa: E402
+from controller.recovery import DEFAULT_RECOVERY_CONTROLLER, RecoveryLane, get_recovery_controller  # noqa: E402
+from Scripts.run_telemetry import DEFAULT_LOG_DIR, RunTelemetry  # noqa: E402
 
 HOST = "127.0.0.1"
 PIPELINE = ["cleanup", "setup", "run"]
@@ -166,7 +168,8 @@ def stage_scenario(user_folder: Path, config: TrialConfig, name: str) -> str:
 
 
 def run_scenario_script(
-    beamng: BeamNGpy, config: TrialConfig, scenario: Scenario, trial: int, name: str
+    beamng: BeamNGpy, config: TrialConfig, scenario: Scenario, trial: int, name: str,
+    log: RunTelemetry | None = None,
 ) -> None:
     run = runpy.run_path(str(config.script)).get("run")
     if not callable(run):
@@ -190,11 +193,23 @@ def run_scenario_script(
     # Optional: lets a long-running script stop early when the player presses R.
     if config.replay_on_reset and "reset_requested" in accepted:
         options["reset_requested"] = lambda: reset_is_ready(beamng, name)
+    entry = None
+    if log is not None:
+        runs = log.metrics.setdefault("trial_runs", [])
+        case = f"trial-{trial}-run-{len(runs) + 1}"
+        entry = {"case": case, "trial": trial, "records_recovery": "recovery_sample" in accepted,
+                 "status": "started"}
+        runs.append(entry)
+        if entry["records_recovery"]:
+            profile = config.recovery_controller or DEFAULT_RECOVERY_CONTROLLER
+            options["recovery_sample"] = partial(log.record, case=case, profile=profile)
     run(beamng, scenario, trial, **options)
+    if entry is not None:
+        entry["status"] = "returned"
 
 
 def run_pipeline(
-    beamng: BeamNGpy, config: TrialConfig, name: str, scenario_path: str
+    beamng: BeamNGpy, config: TrialConfig, name: str, scenario_path: str, log: RunTelemetry | None = None,
 ) -> Scenario:
     scenario = None
     for trial in range(1, config.trials + 1):
@@ -209,7 +224,7 @@ def run_pipeline(
                 beamng.scenario.load(scenario, precompile_shaders=False)
                 beamng.scenario.start()
             elif step == "run":
-                run_scenario_script(beamng, config, scenario, trial, name)
+                run_scenario_script(beamng, config, scenario, trial, name, log)
     print(f"[{config.scenario}] Completed {config.trials} trial(s).", flush=True)
     return scenario
 
@@ -239,6 +254,7 @@ def find_beamng_home(override: Path | None) -> Path:
 
 def run_trials(
     config: TrialConfig, home: Path, headless: bool, *, exit_after_trials: bool = False,
+    log: RunTelemetry | None = None,
 ) -> None:
     with socket.socket() as listener:
         listener.bind((HOST, 0))
@@ -260,7 +276,7 @@ def run_trials(
 
             name = f"pitman_{config.scenario}"
             scenario_path = stage_scenario(user_folder, config, name)
-            scenario = run_pipeline(beamng, config, name, scenario_path)
+            scenario = run_pipeline(beamng, config, name, scenario_path, log)
             if exit_after_trials:
                 return
             if config.replay_on_reset:
@@ -273,9 +289,11 @@ def run_trials(
                     for vehicle in scenario.vehicles.values():
                         vehicle.disconnect()
                     scenario.connect(beamng)
-                    run_scenario_script(beamng, config, scenario, config.trials, name)
+                    run_scenario_script(beamng, config, scenario, config.trials, name, log)
                 sleep(0.25)
         except KeyboardInterrupt:
+            if log is not None:
+                log.interrupted = True
             print("\nClosing BeamNG.tech and cleaning up.", flush=True)
         finally:
             if beamng.process is not None:
@@ -289,6 +307,7 @@ def main() -> None:
     parser.add_argument("config", type=Path, help="YAML file, such as Configs/att_drive_forward.yaml")
     parser.add_argument("--beamng-home", type=Path, help="BeamNG.tech installation directory")
     parser.add_argument("--headless", action="store_true", help="Run without a simulator window")
+    parser.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR, help="Parent directory for recovery artifacts")
     parser.add_argument(
         "--exit-after-trials", action="store_true",
         help="Close BeamNG.tech after the configured trials instead of waiting for replay.",
@@ -301,9 +320,11 @@ def main() -> None:
     except (ValueError, OSError, yaml.YAMLError) as error:
         parser.error(str(error))
 
-    run_trials(
-        config, home, args.headless, exit_after_trials=args.exit_after_trials,
-    )
+    settings = {"config": str(args.config.resolve()), "scenario": config.scenario, "level": config.level,
+                "trials": config.trials, "headless": args.headless, "telemetry_scope": "ego_recovery"}
+    with RunTelemetry(args.log_dir, "trials", settings) as log:
+        print(f"Run artifacts: {log.directory.resolve()}", flush=True)
+        run_trials(config, home, args.headless, exit_after_trials=args.exit_after_trials, log=log)
 
 
 if __name__ == "__main__":

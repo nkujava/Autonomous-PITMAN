@@ -1,4 +1,4 @@
-"""Write incremental telemetry for a standalone BeamNG test run."""
+"""Write incremental telemetry for BeamNG test runs."""
 
 from __future__ import annotations
 
@@ -20,9 +20,14 @@ DEFAULT_LOG_DIR = Path(__file__).resolve().parents[1] / "artifacts" / "runs"
 TIMING = ("case", "profile", "tick", "sim_time_s", "elapsed_s")
 SAMPLE_FIELDS = (
     *TIMING, "phase", "x_m", "y_m", "z_m", "vx_m_s", "vy_m_s", "heading_deg",
-    "forward_speed_m_s", "yaw_rate_deg_s", "sideslip_deg", "steering", "throttle", "brake",
+    "lead_x_m", "lead_y_m", "lead_z_m",
+    "forward_speed_m_s", "yaw_rate_deg_s", "sideslip_deg", "steering", "throttle", "brake", "parking_brake",
     "heading_error_deg", "cross_track_m", "lane_status", "preview_length_m", "covered_prediction_steps",
     "clearance_m", "right_lane_error_m", "used_path", "planner_failure", "fallback_reason", "controller_ms",
+    "recovery_elapsed_s", "recovery_control", "road_reference", "road_reference_age_s",
+    "road_x_m", "road_y_m", "road_heading_deg",
+    "road_half_width_m", "yaw_stability_limit_deg_s", "heading_stability_limit_deg", "stability_hold_s",
+    "recovery_timeout_s",
     "reference_x_m", "reference_y_m", "reference_heading_deg", "reference_curvature_1_m", "reference_speed_m_s",
 )
 
@@ -35,6 +40,7 @@ class RunTelemetry:
         self._streams: dict[tuple[str, str], tuple[int, float, str]] = {}
         self.metrics: dict = {}
         self.checks_passed: bool | None = None
+        self.interrupted = False
         start = datetime.now(timezone.utc)
         self.directory = root / f"{start:%Y%m%dT%H%M%SZ}-{name}-{uuid4().hex[:12]}"
         self.directory.mkdir(parents=True)
@@ -60,7 +66,7 @@ class RunTelemetry:
     def __exit__(self, exc_type, exc, traceback) -> None:
         try:
             if exc is None:
-                self._write_summary("completed")
+                self._write_summary("interrupted" if self.interrupted else "completed")
             else:
                 status = "interrupted" if isinstance(exc, KeyboardInterrupt) else "failed"
                 self._write_summary(status, error={"type": exc_type.__name__, "message": str(exc)})
@@ -87,8 +93,9 @@ class RunTelemetry:
             output.write_text(payload, encoding="utf-8")
 
     def record(
-        self, state: VehicleState, command: Command, *, z: float, yaw_rate: float, phase: str,
-        case: str, profile: str, reference: TrajectorySample | None = None, reason: str = "", **details,
+        self, state: VehicleState, command: Command | None, *, z: float, yaw_rate: float, phase: str,
+        case: str, profile: str, reference: TrajectorySample | None = None, reason: str = "",
+        lead_position: tuple[float, float, float] | None = None, **details,
     ) -> None:
         stream = case, profile
         tick, start, previous = self._streams.get(stream, (0, state.time, ""))
@@ -97,8 +104,12 @@ class RunTelemetry:
         row = {**timing, "phase": phase, "x_m": state.x, "y_m": state.y, "z_m": float(z),
                "vx_m_s": state.vx, "vy_m_s": state.vy, "heading_deg": math.degrees(state.heading),
                "forward_speed_m_s": state.forward_speed, "yaw_rate_deg_s": math.degrees(yaw_rate),
-               "sideslip_deg": math.degrees(state.sideslip()), "steering": float(command.steering),
-               "throttle": float(command.throttle), "brake": float(command.brake), **details}
+               "sideslip_deg": math.degrees(state.sideslip()), **details}
+        if lead_position is not None:
+            row.update(lead_x_m=lead_position[0], lead_y_m=lead_position[1], lead_z_m=lead_position[2])
+        if command is not None:
+            row.update(steering=float(command.steering), throttle=float(command.throttle),
+                       brake=float(command.brake), parking_brake=float(command.parkingbrake))
         if reference is not None:
             row.update(reference_x_m=reference.x, reference_y_m=reference.y,
                        reference_heading_deg=math.degrees(reference.heading),
