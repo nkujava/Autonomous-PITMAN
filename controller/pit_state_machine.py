@@ -46,6 +46,7 @@ from .control import Command, SpeedPI, clamp, wrap_angle
 from .recovery import (
     DEFAULT_RECOVERY_CONTROLLER, RecoveryLane, get_recovery_controller, heading_hold_steering,
 )
+from .stanley import StanleyController, create_stanley_config
 
 
 class State(Enum):
@@ -145,6 +146,10 @@ class PitConfig:
     gap_gain: float = 2              # (m/s) per m of longitudinal error
     lineup_staging_clearance: float = 2.0  # m behind the Lead's footprint before moving alongside
     pit_contact_grace_time: float = 0.6  # s to establish PIT contact before yaw-only aborts
+    lineup_controller: str = "pure_pursuit"  # "pure_pursuit" or "stanley"
+    # Stanley controller for LINE_UP
+    stanley_cross_track_gain: float = 1.0    # cross-track error gain
+    stanley_wheelbase: float = 2.8           # m, for curvature feedforward
 
     # PIT entry tolerances.
     speed_tolerance: float = 2.5             # m/s
@@ -192,6 +197,11 @@ class PitConfig:
     stable_yaw_rate: float = math.radians(8)
     stable_heading_error: float = math.radians(10)
     stable_hold_time: float = 0.5
+    # RECOVER lane-keeping
+    recover_cross_track_gain: float = 0.5      # cross-track error gain
+    recover_boundary_threshold: float = 0.7    # fraction of half_width where boundary gain activates
+    recover_boundary_gain: float = 0.3         # additional gain when near lane boundary
+    recover_wheelbase: float = 2.8             # m, for curvature feedforward
 
     # Outcome check: did the PIT work? Lead counts as pitted only once it has
     # stopped (speed below lead_stopped_speed for lead_stopped_hold) after at
@@ -332,6 +342,7 @@ class PitStateMachine:
         self._lineup_stabilization_commanded = False
         self._lineup_staging = True
         self._lineup_speed = SpeedPI(self.config)
+        self._stanley = StanleyController(create_stanley_config(self.config))
         self._recovery = get_recovery_controller(recovery_controller, lane=recovery_lane)(self.config)
 
     # ------------------------------------------------------------------ helpers
@@ -732,14 +743,19 @@ class PitStateMachine:
                         throttle, brake = self._lineup_speed.command(
                             pursuer.forward_speed, speed_boundary,
                         )
-                    steering = self._track_offset_line(
-                        pursuer, lead, c.side * c.lineup_lateral,
-                        self.lineup_lookahead(pursuer), c.max_steering,
-                        max_longitudinal=(
-                            -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance
-                            if self._lineup_staging else -c.lineup_behind
-                        ),
-                    )
+                    if c.lineup_controller == "stanley":
+                        steering = self._stanley.command(
+                            pursuer, lead, c.side * c.lineup_lateral, c.max_steering,
+                        )
+                    else:
+                        steering = self._track_offset_line(
+                            pursuer, lead, c.side * c.lineup_lateral,
+                            self.lineup_lookahead(pursuer), c.max_steering,
+                            max_longitudinal=(
+                                -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance
+                                if self._lineup_staging else -c.lineup_behind
+                            ),
+                        )
                     return Command(steering, throttle, brake)
 
         if self.state is State.PIT:
