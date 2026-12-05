@@ -43,6 +43,10 @@ lookahead: 8.0             # m pure-pursuit look-ahead
 lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
 max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
 gap_gain: 2.0              # (m/s) per m of longitudinal gap error
+lineup_match_enter_distance: 3.0 # m longitudinal window for exact Lead-speed matching
+lineup_match_enter_lateral: 0.6  # m lateral window for exact Lead-speed matching
+lineup_terminal_acceleration: 1.5 # m/s^2 near the final lineup point
+lineup_terminal_deceleration: 2.5 # m/s^2 near the final lineup point
 max_throttle: 1.0
 max_brake: 0.6
 speed_kp: 0.25

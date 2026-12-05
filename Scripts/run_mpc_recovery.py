@@ -66,6 +66,25 @@ class WaypointTrial:
     samples: list[Sample]
 
 
+def summarize_waypoint(trial: WaypointTrial, lane: RecoveryLane) -> dict:
+    samples = trial.samples
+    fallbacks = Counter(s.fallback_reason for s in samples if s.fallback_reason is not None)
+    steering = [float(s.command.steering) for s in samples]
+    substantial = [value for value in steering if abs(value) >= 0.03]
+    goal_heading = math.atan2(trial.goal[1] - lane.y, trial.goal[0] - lane.x)
+    goal_line = RecoveryLane(lane.x, lane.y, goal_heading, lane.half_width)
+    return {
+        "mpc_ticks": len(samples) - sum(fallbacks.values()),
+        "fallback_ticks_by_reason": dict(fallbacks),
+        "min_speed_m_s": min(s.forward_speed for s in samples),
+        "max_speed_m_s": max(s.forward_speed for s in samples),
+        "peak_yaw_rate_deg_s": math.degrees(max(abs(s.yaw_rate) for s in samples)),
+        "steering_reversals": sum(1 for a, b in zip(substantial, substantial[1:]) if a * b < 0),
+        "steering_travel": sum(abs(b - a) for a, b in zip(steering, steering[1:])),
+        "peak_waypoint_line_error_m": max(abs(goal_line.cross_track_error(s.x, s.y)) for s in samples),
+    }
+
+
 def summarize(samples: list[Sample], config: PitConfig) -> dict:
     """Measure the first continuous stable interval and count real MPC solves."""
     def stable(sample: Sample) -> bool:
@@ -172,7 +191,7 @@ def _track_waypoint(
 def run_recovery(
     bng: BeamNGpy, vehicle: Vehicle, config: PitConfig, *,
     track_path: bool = False, start_speed: float = START_SPEED,
-    smooth_recovery: bool = False,
+    smooth_recovery: bool = False, waypoint_only: bool = False, baseline_waypoint: bool = False,
 ) -> tuple[RecoveryLane, list[Sample], WaypointTrial | None]:
     """Run a timed single-car disturbance and recovery on a clear surface."""
     bng.control.pause()
@@ -191,9 +210,16 @@ def run_recovery(
     yaw = YawRateEstimator()
     yaw.update(state)
     waypoint = None
-    if track_path:
+    if track_path or waypoint_only:
+        from Scripts.waypoint_mpc import CalibratedWaypointMPC
+
+        waypoint_controller_type = MPCRecoveryController if baseline_waypoint else CalibratedWaypointMPC
+        waypoint_controller = waypoint_controller_type(config, lane=lane)
         print(f"Tracking a fixed waypoint from {state.forward_speed:.2f} m/s.", flush=True)
-        state, waypoint = _track_waypoint(bng, vehicle, state, yaw, lane, controller)
+        state, waypoint = _track_waypoint(bng, vehicle, state, yaw, lane, waypoint_controller)
+    if waypoint_only:
+        vehicle.control(steering=0.0, throttle=0.0, brake=0.6)
+        return lane, [], waypoint
 
     print("Applying a steering disturbance and switching to MPC recovery.", flush=True)
     vehicle.control(steering=PULSE_STEERING, throttle=0.0, brake=0.0)
@@ -219,7 +245,7 @@ def run_recovery(
 def launch_trial(
     home: Path, *, headless: bool, output: Path,
     track_path: bool = False, start_speed: float = START_SPEED,
-    smooth_recovery: bool = False,
+    smooth_recovery: bool = False, waypoint_only: bool = False, baseline_waypoint: bool = False,
 ) -> dict:
     config = PitConfig()
     with socket.socket() as listener:
@@ -242,7 +268,7 @@ def launch_trial(
             bng.scenario.start()
             lane, samples, waypoint = run_recovery(
                 bng, car, config, track_path=track_path, start_speed=start_speed,
-                smooth_recovery=smooth_recovery,
+                smooth_recovery=smooth_recovery, waypoint_only=waypoint_only, baseline_waypoint=baseline_waypoint,
             )
         finally:
             if bng.process is not None:
@@ -250,15 +276,9 @@ def launch_trial(
             else:
                 bng.disconnect()
 
-    summary = summarize(samples, config)
+    summary = summarize(samples, config) if samples else {}
     if waypoint is not None:
-        fallbacks = Counter(s.fallback_reason for s in waypoint.samples if s.fallback_reason is not None)
-        summary["path_tracking"] = {
-            "mpc_ticks": len(waypoint.samples) - sum(fallbacks.values()),
-            "fallback_ticks_by_reason": dict(fallbacks),
-            "min_speed_m_s": min(s.forward_speed for s in waypoint.samples),
-            "max_speed_m_s": max(s.forward_speed for s in waypoint.samples),
-        }
+        summary["path_tracking"] = summarize_waypoint(waypoint, lane)
     report = {
         "controller": "mpc",
         "recovery_profile": "smooth" if smooth_recovery else "baseline",
@@ -272,6 +292,7 @@ def launch_trial(
     }
     if waypoint is not None:
         report["path_tracking"] = asdict(waypoint)
+        report["waypoint_profile"] = "baseline" if baseline_waypoint else "calibrated"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return summary
@@ -282,6 +303,8 @@ def main() -> int:
     parser.add_argument("--beamng-home", type=Path, required=True, help="BeamNG.tech installation root")
     parser.add_argument("--headless", action="store_true", help="Run without a simulator window")
     parser.add_argument("--track-path", action="store_true", help="Track a fixed waypoint before the disturbance")
+    parser.add_argument("--waypoint-only", action="store_true", help="Run only the single-car fixed-waypoint test")
+    parser.add_argument("--baseline-waypoint", action="store_true", help="Use the original waypoint model for comparison")
     parser.add_argument("--start-speed", type=float, default=START_SPEED, help="Requested launch speed in m/s")
     parser.add_argument("--smooth-recovery", action="store_true",
                         help="Try the smooth recovery profile in this single-car trial")
@@ -292,12 +315,17 @@ def main() -> int:
     default_name = "mpc_dual_mode_trial.json" if args.track_path else "mpc_recovery_trial.json"
     if args.smooth_recovery:
         default_name = "mpc_smooth_recovery_trial.json"
+    if args.waypoint_only:
+        default_name = "mpc_waypoint_trial.json"
     output = args.output or ROOT / "artifacts" / default_name
     summary = launch_trial(args.beamng_home.resolve(), headless=args.headless, output=output,
                            track_path=args.track_path, start_speed=args.start_speed,
-                           smooth_recovery=args.smooth_recovery)
+                           smooth_recovery=args.smooth_recovery, waypoint_only=args.waypoint_only,
+                           baseline_waypoint=args.baseline_waypoint)
     print(json.dumps(summary, indent=2), flush=True)
     print(f"Telemetry: {output.resolve()}", flush=True)
+    if args.waypoint_only:
+        return int(summary["path_tracking"]["mpc_ticks"] != TRACK_TICKS)
     if not summary["stable_hold_at_end"]:
         print("Recovery did not hold stability through the end of the trial.", flush=True)
     tracked = not args.track_path or summary["path_tracking"]["mpc_ticks"] > 0

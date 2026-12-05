@@ -97,6 +97,38 @@ class LeadFrameTest(unittest.TestCase):
         self.assertAlmostEqual(machine.lineup_target_speed(aligned, lead), 2.0)
         self.assertAlmostEqual(machine.lineup_target_speed(ahead, lead), 2.0)
 
+    def test_terminal_lineup_target_is_exact_lead_speed_only_when_close(self):
+        c = PitConfig(lineup_behind=4.0, lineup_lateral=2.4)
+        machine = PitStateMachine(c)
+        machine._go(State.LINE_UP, 0.0, "terminal match fixture")
+        machine._lineup_staging = False
+        lead = lead_at(0.0, speed=12.0)
+
+        close = car(0.0, c.lineup_lateral, -4.0, speed=12.0)
+        far = car(0.0, c.lineup_lateral, -10.0, speed=12.0)
+
+        self.assertTrue(machine.lineup_match_position_reached(close, lead))
+        self.assertAlmostEqual(machine.lineup_target_speed(close, lead), 12.0)
+        self.assertFalse(machine.lineup_match_position_reached(far, lead))
+        self.assertGreater(machine.lineup_target_speed(far, lead), 12.0)
+
+    def test_final_planner_goal_is_actual_lineup_point(self):
+        c = PitConfig(side=-1, lineup_behind=4.0, lineup_lateral=2.4)
+        machine = PitStateMachine(c)
+        lead = lead_at(0.0)
+        machine._go(State.LINE_UP, 0.0, "terminal fixture")
+        machine._lineup_staging = False
+
+        pursuer = car(0.0, -2.4, -7.0)
+        goal_x, goal_y = machine.lineup_planner_goal(
+            pursuer, lead, min_lookahead=8.0,
+        )
+        goal = car(0.0, goal_x, goal_y)
+        longitudinal, lateral = machine.lead_frame(goal, lead)
+
+        self.assertAlmostEqual(longitudinal, -c.lineup_behind)
+        self.assertAlmostEqual(lateral, c.side * c.lineup_lateral)
+
     def test_line_up_speed_control_uses_configured_window(self):
         config = PitConfig(speed_tolerance=1.0)
         lead = lead_at(0.0)

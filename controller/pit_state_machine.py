@@ -143,6 +143,10 @@ class PitConfig:
     lineup_lookahead_time: float = 0.75  # s minimum preview time for high-speed LINE_UP steering
     max_closing_speed: float = 8.0     # m/s max speed difference while closing the gap
     gap_gain: float = 2              # (m/s) per m of longitudinal error
+    lineup_match_enter_distance: float = 3.0  # m longitudinal window for exact Lead-speed matching
+    lineup_match_enter_lateral: float = 0.6  # m lateral window for exact Lead-speed matching
+    lineup_terminal_acceleration: float = 1.5  # m/s^2 near the final lineup point
+    lineup_terminal_deceleration: float = 2.5  # m/s^2 near the final lineup point
     lineup_staging_clearance: float = 2.0  # m behind the Lead's footprint before moving alongside
     pit_contact_grace_time: float = 0.6  # s to establish PIT contact before yaw-only aborts
 
@@ -380,14 +384,18 @@ class PitStateMachine:
     def lineup_planner_goal(
         self, pursuer: VehicleState, lead: VehicleState, *, min_lookahead: float = 8.0,
     ) -> tuple[float, float]:
-        """Return a forward MPC waypoint on the safe side-offset line."""
+        """Return the staged approach waypoint or the actual terminal lineup point."""
         longitudinal, _ = self.lead_frame(pursuer, lead)
         target_longitudinal = -self.config.lineup_behind
         if self._lineup_staging:
             target_longitudinal -= (
                 self.config.contact_longitudinal + self.config.lineup_staging_clearance
             )
-        planner_longitudinal = max(target_longitudinal, longitudinal + min_lookahead)
+            planner_longitudinal = max(target_longitudinal, longitudinal + min_lookahead)
+        else:
+            # Once the staging phase is complete, MPC owns the final approach:
+            # accelerate/brake and align both to this exact moving goal.
+            planner_longitudinal = target_longitudinal
         lateral = self.config.side * self.config.lineup_lateral
         return (
             lead.x + lead.hx * planner_longitudinal + lead.hy * lateral,
@@ -432,20 +440,38 @@ class PitStateMachine:
             and c.side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
         )
 
+    def lineup_match_position_reached(self, pursuer: VehicleState, lead: VehicleState) -> bool:
+        """Whether the Pursuer is close enough to use exact Lead-speed matching."""
+        longitudinal, lateral = self.lead_frame(pursuer, lead)
+        return (
+            abs(longitudinal + self.config.lineup_behind) <= self.config.lineup_match_enter_distance
+            and abs(lateral - self.config.side * self.config.lineup_lateral)
+            <= self.config.lineup_match_enter_lateral
+        )
+
     def lineup_target_speed(self, pursuer: VehicleState, lead: VehicleState) -> float:
-        """Return the closing-speed target used while approaching the line-up point."""
-        longitudinal, _ = self.lead_frame(pursuer, lead)
+        """Return the staged closing target or exact Lead speed at the terminal point."""
+        longitudinal, lateral = self.lead_frame(pursuer, lead)
         target_longitudinal = -self.config.lineup_behind
+
         if self._lineup_staging:
             target_longitudinal -= (
                 self.config.contact_longitudinal + self.config.lineup_staging_clearance
             )
+        elif self.lineup_match_position_reached(pursuer, lead):
+            return max(0.0, lead.forward_speed)
+
         gap_error = target_longitudinal - longitudinal
         closing_speed = clamp(
             self.config.gap_gain * gap_error,
             -self.config.max_closing_speed,
             self.config.max_closing_speed,
         )
+        if not self._lineup_staging and gap_error > 0.0:
+            stopping_allowance = math.sqrt(
+                2.0 * self.config.lineup_terminal_deceleration * gap_error
+            )
+            closing_speed = min(closing_speed, stopping_allowance)
         return max(0.0, lead.forward_speed + closing_speed)
 
     def chase_allowed(self, now: float) -> bool:

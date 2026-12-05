@@ -195,7 +195,8 @@ def run_pit_trial(
         lineup_planner = RecedingHorizonPlanner(
             limits=PlannerLimits(
                 max_speed=planner_max_speed,
-                max_acceleration=1.5, max_deceleration=2.5,
+                max_acceleration=config.lineup_terminal_acceleration,
+                max_deceleration=config.lineup_terminal_deceleration,
                 max_lateral_acceleration=6.0,
             ),
         )

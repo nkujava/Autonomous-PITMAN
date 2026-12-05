@@ -128,13 +128,17 @@ class MPCRecoveryController:
         self._clear_steering_hold()
         self._solver.warm_start(x=np.zeros(3 * HORIZON), y=np.zeros(6 * HORIZON))
 
-    def _build_problem(self) -> None:
-        """Precompute the quadratic program and its fixed constraint matrices."""
-        a, b = (
+    def _prediction_matrices(self) -> tuple[np.ndarray, np.ndarray]:
+        return (
             _smooth_prediction_model(self._model_speed) if self._smooth_recovery
             else _prediction_model(self._model_speed)
         )
+
+    def _build_problem(self) -> None:
+        """Precompute the quadratic program and its fixed constraint matrices."""
+        a, b = self._prediction_matrices()
         states = len(a)
+        self._prediction_states = states
         state_map = np.empty((HORIZON * states, states))
         input_map = np.zeros((HORIZON * states, HORIZON * 2))
         free, forced = np.eye(states), np.zeros((states, HORIZON * 2))
@@ -152,7 +156,7 @@ class MPCRecoveryController:
             input_cost = np.diag(np.tile([3.0, 0.50], HORIZON))
             delta_weights = np.tile([7.0, 0.40], HORIZON)
         else:
-            state_weights = np.tile([5.0, 12.0, 15.0, 25.0, 0.5], HORIZON)
+            state_weights = np.tile([5.0, 12.0, 15.0, 25.0, 0.5] + [0.0] * (states - 5), HORIZON)
             input_cost = np.diag(np.tile([0.75, 0.35], HORIZON))
             delta_weights = np.tile([1.5, 0.25], HORIZON)
         delta = np.eye(n_inputs) - np.eye(n_inputs, k=-2)
@@ -203,7 +207,7 @@ class MPCRecoveryController:
         """Update measured-state terms and return the first feasible command."""
         q_inputs = self._state_cost @ state + self._previous_cost @ self._previous
         if reference is not None:
-            if self._smooth_recovery:
+            if self._prediction_states == 6:
                 reference = np.column_stack((reference, np.zeros(HORIZON)))
             q_inputs += self._reference_cost @ reference.ravel()
         edge_penalty = np.zeros(HORIZON)
@@ -484,7 +488,7 @@ class MPCRecoveryController:
         state = [
             cross_track, heading_error, lateral_speed, yaw_rate, speed - target_speed,
         ]
-        if smooth:
+        if self._prediction_states == 6:
             state.append(self._previous[0])
         try:
             result = self._solve(
