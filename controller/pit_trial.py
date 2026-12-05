@@ -241,8 +241,8 @@ def run_pit_trial(
         )
         print(f"  MPC reference: {reference}", flush=True)
         from .mpc_recovery import (
-            MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MIN_MODEL_SPEED,
-            MPCMode, MPCRecoveryController,
+            MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MAX_PATH_TRACKING_THROTTLE,
+            MIN_MODEL_SPEED, MPCMode, MPCRecoveryController, THROTTLE_GAIN,
         )
         from .planner import (
             PlannerLimits, RecedingHorizonPlanner, recoverable_lateral_speed_limit,
@@ -269,7 +269,10 @@ def run_pit_trial(
         lineup_planner = RecedingHorizonPlanner(
             limits=PlannerLimits(
                 max_speed=planner_max_speed,
-                max_acceleration=config.lineup_terminal_acceleration,
+                max_acceleration=max(
+                    config.lineup_terminal_acceleration,
+                    THROTTLE_GAIN * MAX_PATH_TRACKING_THROTTLE,
+                ),
                 max_deceleration=config.lineup_terminal_deceleration,
                 max_lateral_acceleration=6.0,
             ),

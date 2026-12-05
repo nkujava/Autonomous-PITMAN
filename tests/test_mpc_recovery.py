@@ -373,6 +373,30 @@ class MPCRecoveryTest(unittest.TestCase):
         high._update_model_speed(36.0, 45.0)
         self.assertGreater(abs(high._previous_cost[0, 0]), abs(low._previous_cost[0, 0]))
 
+    def test_path_tracking_commands_strong_throttle_to_catch_accelerating_lead(self):
+        pursuer = VehicleState(0.0, -13.0, -2.5, 38.0, 0.0, 1.0, 0.0)
+        lead = VehicleState(0.0, 0.0, 0.0, 41.0, 0.0, 1.0, 0.0)
+        planner = RecedingHorizonPlanner(
+            limits=PlannerLimits(
+                max_speed=46.0,
+                max_acceleration=3.0,
+                max_deceleration=2.5,
+                max_lateral_acceleration=6.0,
+            ),
+        )
+        plan = planner.plan(pursuer, goal=(50.0, -2.5), goal_speed=43.0)
+        self.assertTrue(plan.samples)
+        mpc = MPCRecoveryController(
+            self.config, lane=RecoveryLane(0.0, 0.0, 0.0, half_width=3.5),
+            path_tracking_max_speed=45.0, vehicle_model="etk800",
+        )
+        command = mpc.command(
+            pursuer, lead, road_heading=0.0, yaw_rate=0.0,
+            lead_slow=False, mode=MPCMode.PATH_TRACKING, path=plan.samples,
+        )
+        self.assertIsNone(mpc.last_fallback_reason)
+        self.assertGreater(command.throttle, 0.70)
+
 
 if __name__ == "__main__":
     unittest.main()

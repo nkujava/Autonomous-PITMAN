@@ -37,7 +37,7 @@ SETTLED_STEERING_LIMIT = 0.06  # normalized input
 SMOOTH_SPEED_DEADBAND = 0.25  # m/s
 SMOOTH_THROTTLE_CAP = 0.18
 MAX_RECOVERY_THROTTLE = 0.5
-MAX_PATH_TRACKING_THROTTLE = 0.7
+MAX_PATH_TRACKING_THROTTLE = 1.0
 MAX_MPC_BRAKE = 0.30
 THROTTLE_GAIN, BRAKE_GAIN = 3.0, 6.0  # estimated m/s² per unit input
 SOLVER_TIME_LIMIT = 0.040  # s
@@ -197,11 +197,11 @@ class MPCRecoveryController:
         else:
             speed_scale = max(1.0, self._model_speed / MODEL_SPEED)
             state_weights = np.tile(
-                [5.0, 12.0, 15.0 / speed_scale, 25.0, 0.5] + [0.0] * (states - 5),
+                [5.0, 12.0, 15.0 / speed_scale, 25.0, 10.0] + [0.0] * (states - 5),
                 HORIZON,
             )
-            input_cost = np.diag(np.tile([1.0 * speed_scale**2, 0.35], HORIZON))
-            delta_weights = np.tile([6.0 * speed_scale**2, 0.25], HORIZON)
+            input_cost = np.diag(np.tile([1.0 * speed_scale**2, 0.04], HORIZON))
+            delta_weights = np.tile([6.0 * speed_scale**2, 0.05], HORIZON)
         delta = np.eye(n_inputs) - np.eye(n_inputs, k=-2)
         weighted_input_map = input_map.T * state_weights
         self._reference_cost = -2.0 * weighted_input_map
