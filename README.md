@@ -39,6 +39,59 @@ For `RECOVER` on a surveyed straight road segment, add an optional `recovery_lan
 
 The MPC uses provisional response coefficients. Calibrate steering, throttle, and braking against single-car BeamNG runs before interpreting results as lane recovery performance.
 
+## Single-car controller equations and recovery states
+
+The fixed-waypoint and road-recovery tests use a linear model predictive controller (MPC). It solves at 20 Hz with 20 prediction steps, giving it a 1 s horizon. `PATH_TRACKING` follows timestamped trajectory samples. `RECOVERY` stabilizes the vehicle and can track a return path once the vehicle settles.
+
+### Vehicle state
+
+Let $(x,y)$ be the vehicle position in world meters, $(v_x,v_y)$ its world velocity, and $\psi$ its heading measured counterclockwise from world $+x$. The local road reference has origin $(x_0,y_0)$ and heading $\psi_r$.
+
+| MPC state | Calculation | Meaning |
+|---|---|---|
+| $e_y$ | $-(x-x_0)\sin\psi_r+(y-y_0)\cos\psi_r$ | Cross-track error in meters, positive to the left of the road reference |
+| $e_\psi$ | $\operatorname{wrap}(\psi-\psi_r)$ | Road-relative heading error in radians |
+| $v_\perp$ | $-v_x\sin\psi+v_y\cos\psi$ | Lateral speed in the vehicle's frame, in m/s |
+| $r$ | $\operatorname{wrap}(\psi_k-\psi_{k-1})/\Delta t$ | Measured yaw rate in rad/s |
+| $e_v$ | $v_\parallel-v_{\mathrm{ref}}$ | Forward speed error in m/s, with $v_\parallel=v_x\cos\psi+v_y\sin\psi$ |
+
+Sideslip $\beta=\operatorname{atan2}(v_\perp,v_\parallel)$ is used for the stability and throttle checks. The smooth recovery model and calibrated waypoint model also carry the previous steering command as a sixth state to account for steering response lag.
+
+### Steering and acceleration
+
+The inputs are normalized steering $\delta$ and commanded longitudinal acceleration $a$. Positive BeamNG steering turns right. Over each solve the MPC predicts the state $\mathbf{z}=[e_y,e_\psi,v_\perp,r,e_v]^\top$ using $\mathbf{z}_{k+1}=A\mathbf{z}_k+B\mathbf{u}_k$ with $\mathbf{u}=[\delta,a]^\top$. The six-state models append $\delta_{k-1}$ to $\mathbf{z}_k$. A planned sample supplies position, heading, curvature $\kappa$, and target speed $v_{\mathrm{path}}$. Its yaw-rate reference is $r^\star=\kappa v_{\mathrm{path}}$.
+
+$$
+\min_{\mathbf{u},\,s\ge 0}
+\sum_{k=0}^{N-1}
+\left[
+ \left\|\mathbf{z}_{k+1}-\mathbf{z}_{k+1}^{\star}\right\|_Q^2
+ + \left\|\mathbf{u}_k\right\|_R^2
+ + \left\|\mathbf{u}_k-\mathbf{u}_{k-1}\right\|_S^2
+ + 40s_k^2 + \lambda_k s_k
+\right]
+$$
+
+$Q$ weights state tracking error, $R$ weights input effort, and $S$ penalizes changes in input. The solver limits steering magnitude, steering change per tick, and acceleration. At a step covered by the road preview, it applies the soft bounds $e_{y,\min,k}-s_k\le e_{y,k+1}\le e_{y,\max,k}+s_k$ with $\lambda_k=200$. The slack $s_k$ lets the solver look for a correction even when a road-edge violation is already predicted. Each tick applies the first input and solves again from the next measured state. Acceleration maps to throttle as $\max(a,0)/3$ and brake as $\max(-a,0)/6$, using empirical actuator gains. See the [MPC implementation](controller/mpc_recovery.py) and the [standalone steering model](Scripts/waypoint_mpc.py).
+
+The baseline PD heading hold uses $\delta=\operatorname{clip}(k_\psi e_\psi+k_r r,-\delta_{\max},\delta_{\max})$. The heading term corrects alignment and the yaw-rate term damps rotation. See the [PD implementation](controller/recovery.py).
+
+### Road-aware recovery phases
+
+The standalone Johnson Valley test publishes up to 30 m of verified road geometry at 10 Hz. Recovery uses the two outer road edges, with a margin for the vehicle footprint and map uncertainty. The right-lane target is the midpoint between the divider and the right outer edge in the direction of travel.
+
+| Phase in telemetry | Behavior |
+|---|---|
+| `disturbance` | The test harness applies a short steering input to create a repeatable disturbance. |
+| `stabilize` | The MPC damps rotation and lateral motion. The divider can be crossed while the car settles. A missing or infeasible return path keeps the controller in stabilization. |
+| `return_right` | After the stable hold, the receding-horizon planner generates a path toward the right lane and the MPC tracks it. Renewed instability returns the controller to `stabilize`. |
+| `right_lane` | Once the car is settled within 0.35 m of the right-lane center and its heading error is within 4°, the MPC holds the right-lane reference. |
+| `geometry_unavailable` | The runner uses its existing stabilization reference when fresh, verified road geometry is unavailable. |
+
+The default return gate requires yaw rate within 8°/s, heading error within 10°, and sideslip within 4° for 0.5 s while the car is within the model's speed range. The return phase uses wider release thresholds so normal steering corrections can continue. See the [recovery phase logic](controller/road_recovery.py).
+
+`run_mpc_recovery.py --waypoint-only` runs the fixed-waypoint test. `run_road_recovery.py --case divider` compares recovery profiles. Both write a unique folder under `artifacts/runs/` with `samples.csv`, `transitions.csv`, `summary.json`, and the full `report.json`.
+
 ## Scenarios
 
 | Scenario | Map | Pursue vs. lead | Config |

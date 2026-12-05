@@ -23,7 +23,7 @@ SAMPLE_FIELDS = (
     "lead_x_m", "lead_y_m", "lead_z_m",
     "lead_vx_m_s", "lead_vy_m_s", "lead_heading_deg", "lead_forward_speed_m_s",
     "relative_longitudinal_m", "relative_lateral_m", "lineup_phase", "pit_entry",
-    "controller_mode", "control_route", "road_edge_guard", "road_edge_limit_m",
+    "controller_mode", "control_route", "road_edge_guard", "road_edge_limit_m", "road_edge_margin_m",
     "forward_speed_m_s", "yaw_rate_deg_s", "sideslip_deg", "steering", "throttle", "brake", "parking_brake",
     "heading_error_deg", "cross_track_m", "lane_status", "preview_length_m", "covered_prediction_steps",
     "clearance_m", "right_lane_error_m", "used_path", "planner_failure", "fallback_reason", "controller_ms",

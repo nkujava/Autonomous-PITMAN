@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from controller import PitConfig, PitStateMachine, State, VehicleState  # noqa: E402
+from controller.recovery import RecoveryLane  # noqa: E402
 
 SPEED = 10.0  # m/s, both cars heading +y
 
@@ -187,6 +188,22 @@ class LeadFrameTest(unittest.TestCase):
         self.assertIs(machine.state, State.LINE_UP)
         self.assertEqual(machine.pit_attempts, 0)
         self.assertGreater(command.throttle, 0.0)
+
+    def test_pit_entry_waits_if_current_or_predicted_road_offset_is_outside(self):
+        machine = PitStateMachine()
+        machine._go(State.LINE_UP, 0.0, "road corridor fixture")
+        machine._lineup_staging = False
+        lane = RecoveryLane(0.0, 0.0, math.pi / 2, half_width=2.0)
+
+        for t in (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35):
+            pursuer = car(
+                t, machine.config.lineup_lateral,
+                SPEED * t - machine.config.lineup_behind,
+            )
+            machine.update(pursuer, lead_at(t), road_lane=lane)
+
+        self.assertIs(machine.state, State.LINE_UP)
+        self.assertEqual(machine.pit_attempts, 0)
 
     def test_lineup_lookahead_grows_with_speed_and_softens_staging_turn(self):
         config = PitConfig(side=1, lineup_lookahead_time=0.75)
@@ -881,6 +898,35 @@ class TransitionTest(unittest.TestCase):
         run_until(self.machine, self.aligned, spun, t0 + 2.0, t0=t0)
         cmd = self.machine.update(car(t0 + 3, 2.4, 0.0, speed=0.1), spun(t0 + 3))
         self.assertEqual((cmd.brake, cmd.parkingbrake), (1.0, 1.0))
+
+    def test_stop_waits_when_sliding_sideways_with_zero_forward_speed(self):
+        t0 = self.enter_recover()
+        spun = lambda t: lead_at(t, heading=math.pi, speed=0.0)  # noqa: E731
+        run_until(self.machine, self.aligned, spun, t0 + 2.0, t0=t0)
+        sideways = VehicleState(t0 + 3, 2.4, 0.0, -2.0, 0.0, 0.0, 1.0)
+        cmd = self.machine.update(sideways, spun(t0 + 3))
+        self.assertEqual((cmd.brake, cmd.parkingbrake), (1.0, 0.0))
+
+    def test_lineup_stabilization_still_escalates_on_sustained_high_yaw_rate(self):
+        config = PitConfig(lineup_slip_hold_time=0.10, lineup_stabilization_timeout=1.0)
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "stabilization escalation fixture")
+        yaw = math.radians(80.0)
+        for i in range(4):
+            t = 0.05 * i
+            pursuer = VehicleState(
+                t, config.lineup_lateral, SPEED * t - config.lineup_behind,
+                -1.2, SPEED, math.cos(math.pi / 2 + yaw * t), math.sin(math.pi / 2 + yaw * t),
+            )
+            machine.update(pursuer, lead_at(t), lineup_lateral_speed_limit=1.0)
+        self.assertIs(machine.state, State.RECOVER)
+        self.assertIn("line-up loss of control", machine.transitions[-1].reason)
+
+    def test_stability_predictor_wraps_heading_error_across_pi(self):
+        predictor = self.machine._stability
+        predictor.update(0.0, 0.0, 0.0, math.radians(179.0))
+        predictor.update(0.05, 0.0, 0.0, math.radians(-179.0))
+        self.assertLess(abs(predictor.rates[2]), math.radians(50.0))
 
 
 if __name__ == "__main__":

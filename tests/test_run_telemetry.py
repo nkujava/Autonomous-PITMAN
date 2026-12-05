@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from controller import Command, PitConfig, VehicleState
-from controller.pit_trial import _lineup_road_guard
+from controller.pit_trial import _lineup_road_guard, _road_lane_query
 from controller.planner import TrajectorySample
 from controller.recovery import RecoveryLane
 from Scripts.run_telemetry import RunTelemetry
@@ -42,16 +42,54 @@ class LineupRoadGuardTest(unittest.TestCase):
 
     def test_corrects_when_planned_path_crosses_estimated_edge(self):
         state = VehicleState(0.0, 0.0, 0.0, 10.0, 0.0, 1.0, 0.0)
-        path = (TrajectorySample(0.5, 10.0, 2.3, 0.0, 0.0, 10.0),)
+        path = (TrajectorySample(0.5, 10.0, 2.6, 0.0, 0.0, 10.0),)
 
         corrected, guarded = _lineup_road_guard(
             state, Command(throttle=0.5), self.lane, self.config, path,
         )
 
         self.assertTrue(guarded)
-        self.assertEqual(corrected.steering, 0.0)
+        self.assertLess(corrected.steering, 0.0)
         self.assertEqual(corrected.throttle, 0.0)
         self.assertGreater(corrected.brake, 0.0)
+
+    def test_allows_lineup_target_inside_physical_road_corridor(self):
+        state = VehicleState(0.0, 0.0, 2.4, 10.0, 0.0, 1.0, 0.0)
+        command = Command(steering=0.1, throttle=0.4)
+
+        corrected, guarded = _lineup_road_guard(
+            state, command, self.lane, self.config,
+        )
+
+        self.assertFalse(guarded)
+        self.assertEqual(corrected, command)
+
+    def test_rejects_road_projection_far_from_vehicle(self):
+        beamng = Mock()
+        beamng.control.queue_lua_command.return_value = "0,0,1,0"
+
+        lane = _road_lane_query(
+            beamng, {"pos": (6.1, 0.0, 0.0)}, heading_hint=0.0,
+            vehicle_width=2.0,
+        )
+
+        self.assertIsNone(lane)
+
+    def test_road_guard_projects_aim_ahead_of_downstream_vehicle(self):
+        state = VehicleState(0.0, 50.0, 2.6, 10.0, 0.0, 1.0, 0.0)
+        command = Command(throttle=0.5)
+
+        corrected, guarded = _lineup_road_guard(state, command, self.lane, self.config)
+
+        self.assertTrue(guarded)
+        self.assertGreater(corrected.steering, 0.0)
+        self.assertEqual(corrected.throttle, 0.0)
+        self.assertGreaterEqual(corrected.brake, self.config.recover_brake)
+
+    def test_all_scenario_configs_load(self):
+        for config_path in sorted((ROOT / "Configs").glob("*.yaml")):
+            with self.subTest(config=config_path.name):
+                read_config(config_path)
 
 
 class RunTelemetryTest(unittest.TestCase):

@@ -12,3 +12,4 @@ script: pit_90mph.py
 pit_config: left_side
 recovery_controller: mpc
 manual: y
+manual_vehicle: lead

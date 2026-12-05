@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import math
 import socket
+import sys
 from collections import Counter
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -13,15 +14,19 @@ from time import perf_counter
 
 from beamngpy import BeamNGpy, Scenario, Vehicle
 
-from run_lane_preview import ANCHOR, HOST, LEVEL, load_surveyed_road, verify_paint
-from run_mpc_recovery import STEPS_PER_SECOND, STEPS_PER_TICK, _apply, _poll
-from controller import Command, PitConfig, VehicleState
-from controller.lane_geometry import PREVIEW_METERS, LanePublisher, RoadStrip
-from controller.mpc_recovery import CONTROL_PERIOD, MAX_MODEL_SPEED, MIN_MODEL_SPEED, MPCRecoveryController
-from controller.pit_state_machine import YawRateEstimator
-from controller.recovery import RecoveryLane
-from controller.road_recovery import RoadRecovery, VehicleFootprint
-from Scripts.run_telemetry import DEFAULT_LOG_DIR, RunTelemetry
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from Scripts.run_lane_preview import ANCHOR, HOST, LEVEL, load_surveyed_road, verify_paint  # noqa: E402
+from Scripts.run_mpc_recovery import STEPS_PER_SECOND, STEPS_PER_TICK, _apply, _poll  # noqa: E402
+from controller import Command, PitConfig, VehicleState  # noqa: E402
+from controller.lane_geometry import PREVIEW_METERS, LanePublisher, RoadStrip  # noqa: E402
+from controller.mpc_recovery import CONTROL_PERIOD, MAX_MODEL_SPEED, MIN_MODEL_SPEED, MPCRecoveryController  # noqa: E402
+from controller.pit_state_machine import YawRateEstimator  # noqa: E402
+from controller.recovery import RecoveryLane  # noqa: E402
+from controller.road_recovery import RoadRecovery, VehicleFootprint  # noqa: E402
+from Scripts.run_telemetry import DEFAULT_LOG_DIR, RunTelemetry  # noqa: E402
 
 
 @dataclass(frozen=True)

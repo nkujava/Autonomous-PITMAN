@@ -6,18 +6,23 @@ import argparse
 import json
 import math
 import socket
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from beamngpy import BeamNGpy, Scenario, Vehicle
 import numpy as np
 
-from run_mpc_recovery import (
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from Scripts.run_mpc_recovery import (  # noqa: E402
     CONTROL_PERIOD, HOST, LEVEL, STEPS_PER_SECOND, VEHICLE_MODEL, VEHICLE_PART_CONFIG, _apply, _poll,
 )
-from controller import Command
-from controller.mpc_recovery import _prediction_model
-from controller.pit_state_machine import YawRateEstimator
+from controller import Command  # noqa: E402
+from controller.mpc_recovery import _prediction_model  # noqa: E402
+from controller.pit_state_machine import YawRateEstimator  # noqa: E402
 
 
 LAUNCH_SPEEDS = (12.0, 17.0, 22.0, 26.0, 30.0, 33.0)

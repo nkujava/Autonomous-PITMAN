@@ -30,7 +30,7 @@ MAX_MODEL_SLIP = math.radians(20.0)
 MAX_MODEL_HEADING_ERROR = math.radians(35.0)
 MAX_MODEL_YAW_RATE = math.radians(65.0)
 THROTTLE_SLIP_LIMIT = math.radians(4.0)
-MAX_STEERING_STEP = 0.10  # normalized input per tick
+MAX_STEERING_STEP = 0.06  # normalized input per tick
 PATH_TRACKING_STEERING_REFERENCE_SPEED = 15.0  # m/s
 STEERING_SETTLE_HOLD = 0.25  # s
 SETTLED_STEERING_LIMIT = 0.06  # normalized input
@@ -157,8 +157,8 @@ class MPCRecoveryController:
             delta_weights = np.tile([7.0, 0.40], HORIZON)
         else:
             state_weights = np.tile([5.0, 12.0, 15.0, 25.0, 0.5] + [0.0] * (states - 5), HORIZON)
-            input_cost = np.diag(np.tile([0.75, 0.35], HORIZON))
-            delta_weights = np.tile([1.5, 0.25], HORIZON)
+            input_cost = np.diag(np.tile([1.0, 0.35], HORIZON))
+            delta_weights = np.tile([6.0, 0.25], HORIZON)
         delta = np.eye(n_inputs) - np.eye(n_inputs, k=-2)
         weighted_input_map = input_map.T * state_weights
         self._reference_cost = -2.0 * weighted_input_map
@@ -245,7 +245,7 @@ class MPCRecoveryController:
 
     @staticmethod
     def _path_tracking_steering_step(speed: float) -> float:
-        """Taper LINE_UP steering slew above 15 m/s without retuning RECOVER."""
+        """Limit LINE_UP steering slew more strongly at high speed."""
         scale = min(1.0, PATH_TRACKING_STEERING_REFERENCE_SPEED / max(speed, 1.0))
         return MAX_STEERING_STEP * scale
 
@@ -380,8 +380,8 @@ class MPCRecoveryController:
             )
         cross_track = lane.cross_track_error(pursuer.x, pursuer.y)
         heading_error = wrap_angle(pursuer.heading - lane.heading)
-        sideslip = math.atan2(lateral_speed, speed)
         c = self.config
+        sideslip = pursuer.sideslip(c.min_slip_speed)
         mode_max_speed = (
             self._path_tracking_max_speed
             if mode == MPCMode.PATH_TRACKING else MAX_MODEL_SPEED
@@ -406,11 +406,6 @@ class MPCRecoveryController:
                 f"yaw_rate={math.degrees(yaw_rate):+.1f} deg/s, "
                 f"heading_error={math.degrees(heading_error):+.1f} deg)"
             )
-            if mode == MPCMode.RECOVERY and not smooth and not lead_slow and 0.0 <= speed < MIN_MODEL_SPEED:
-                self._clear_steering_hold()
-                self._previous[:] = self._steering(0.0), 0.0
-                self.last_fallback_reason = f"{reason}; coasting below MPC minimum speed"
-                return Command(steering=self._previous[0])
             return self._fallback(lead_slow, reason, steering_step=steering_step)
 
         if not MIN_MODEL_SPEED <= speed <= mode_max_speed:
@@ -472,12 +467,15 @@ class MPCRecoveryController:
         target_heading, target_yaw = (
             (reference[0, 1], reference[0, 3]) if reference is not None else (0.0, 0.0)
         )
-        throttle_allowed = (
-            not lead_slow and abs(cross_track) <= lane.half_width
-            and abs(yaw_rate - target_yaw) <= c.stable_yaw_rate
-            and abs(wrap_angle(heading_error - target_heading)) <= c.stable_heading_error
-            and abs(sideslip) <= THROTTLE_SLIP_LIMIT
-        )
+        if mode == MPCMode.PATH_TRACKING:
+            throttle_allowed = not lead_slow
+        else:
+            throttle_allowed = (
+                not lead_slow and abs(cross_track) <= lane.half_width
+                and abs(yaw_rate - target_yaw) <= c.stable_yaw_rate
+                and abs(wrap_angle(heading_error - target_heading)) <= c.stable_heading_error
+                and abs(sideslip) <= THROTTLE_SLIP_LIMIT
+            )
         configured_max_accel = (
             self._max_path_accel if mode == MPCMode.PATH_TRACKING
             else self._max_recovery_accel

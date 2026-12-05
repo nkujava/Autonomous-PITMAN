@@ -253,8 +253,7 @@ def run_recovery(
         yaw.update(state)
     if smooth_recovery:
         controller = MPCRecoveryController(config, lane=lane, smooth_recovery=True)
-    if track_path:
-        controller.reset(previous_steering=PULSE_STEERING)
+    controller.reset(previous_steering=PULSE_STEERING)
 
     handoff = state.time
     samples = []

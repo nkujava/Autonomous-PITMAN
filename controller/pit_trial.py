@@ -7,7 +7,7 @@ does not import BeamNGpy itself.
 from __future__ import annotations
 
 from math import atan2, cos, degrees, dist, hypot, isfinite, pi, sin
-from time import sleep
+from time import monotonic, sleep
 from typing import TYPE_CHECKING, Callable, Sequence
 
 from .control import Command, clamp, wrap_angle
@@ -30,6 +30,7 @@ FALLBACK_SIZES = {"fullsize": (5.3, 2.0), "vivace": (4.3, 1.8), "etk800": (4.7, 
 DEFAULT_SIZE = (4.8, 1.9)
 ROAD_REFERENCE_INTERVAL = 0.5
 ROAD_TOTAL_WIDTH = 7.0
+ROAD_PROJECTION_TOLERANCE = 2.5
 LINEUP_ROAD_EDGE_MARGIN = 0.35
 
 
@@ -71,45 +72,59 @@ def _road_lane_query(beamng, state: dict, *, heading_hint: float,
             a.x + fraction * dx, a.y + fraction * dy, dx, dy)
     """
     response = beamng.control.queue_lua_command(command, response=True)
-    return _road_lane_from_response(
+    lane = _road_lane_from_response(
         response, heading_hint=heading_hint, vehicle_width=vehicle_width,
     )
+    if lane is None or hypot(lane.x - px, lane.y - py) > ROAD_TOTAL_WIDTH / 2 + ROAD_PROJECTION_TOLERANCE:
+        return None
+    return lane
 
 
 def _lineup_road_guard(
     pursuer: VehicleState, command: Command, lane: RecoveryLane, config: PitConfig,
-    path: Sequence[TrajectorySample] = (),
+    path: Sequence[TrajectorySample] = (), *, yaw_rate: float = 0.0,
 ) -> tuple[Command, bool]:
-    """Brake and steer inward when LINE_UP risks crossing the estimated road edge."""
+    """Brake and steer inward when a maneuver risks crossing the estimated road edge."""
     offset = lane.cross_track_error(pursuer.x, pursuer.y)
     lateral_speed = -pursuer.vx * sin(lane.heading) + pursuer.vy * cos(lane.heading)
     safe_half_width = lane.half_width - LINEUP_ROAD_EDGE_MARGIN
     if safe_half_width <= 0.0:
         return Command(steering=0.0, brake=1.0), True
 
-    projected_offset = offset + lateral_speed * max(
-        0.25, min(1.0, config.lineup_lookahead_time),
+    horizon = max(0.25, min(0.75, config.lineup_lookahead_time))
+    projected_offset = (
+        offset + lateral_speed * horizon
+        + 0.5 * pursuer.forward_speed * yaw_rate * horizon**2
     )
     path_offset = next(
         (lane.cross_track_error(sample.x, sample.y) for sample in path
-         if abs(lane.cross_track_error(sample.x, sample.y)) > safe_half_width),
+         if abs(lane.cross_track_error(sample.x, sample.y)) > lane.half_width),
         None,
     )
-    if abs(offset) <= safe_half_width and abs(projected_offset) <= safe_half_width and path_offset is None:
+    if (abs(offset) <= lane.half_width and abs(projected_offset) <= lane.half_width
+            and path_offset is None):
         return command, False
 
-    correction_horizon = max(0.25, min(1.0, config.lineup_lookahead_time))
-    if abs(offset) > safe_half_width:
+    correction_horizon = horizon
+    if abs(offset) > lane.half_width:
         target_offset = (1.0 if offset >= 0.0 else -1.0) * safe_half_width * 0.65
+    elif path_offset is not None:
+        target_offset = (1.0 if path_offset >= 0.0 else -1.0) * safe_half_width * 0.65
     else:
         target_offset = clamp(
-            offset - lateral_speed * correction_horizon,
+            offset - lateral_speed * correction_horizon
+            - 0.5 * pursuer.forward_speed * yaw_rate * correction_horizon**2,
             -safe_half_width * 0.65,
             safe_half_width * 0.65,
         )
+    station = (
+        (pursuer.x - lane.x) * cos(lane.heading)
+        + (pursuer.y - lane.y) * sin(lane.heading)
+    )
     lookahead = max(config.lookahead, pursuer.forward_speed * config.lineup_lookahead_time)
-    aim_x = lane.x + cos(lane.heading) * lookahead - sin(lane.heading) * target_offset
-    aim_y = lane.y + sin(lane.heading) * lookahead + cos(lane.heading) * target_offset
+    ahead = station + lookahead
+    aim_x = lane.x + cos(lane.heading) * ahead - sin(lane.heading) * target_offset
+    aim_y = lane.y + sin(lane.heading) * ahead + cos(lane.heading) * target_offset
     to_x, to_y = aim_x - pursuer.x, aim_y - pursuer.y
     angle = atan2(pursuer.hx * to_y - pursuer.hy * to_x,
                   pursuer.hx * to_x + pursuer.hy * to_y)
@@ -325,6 +340,7 @@ def run_pit_trial(
         lineup_peak_lateral_accel = 0.0
         lineup_peak_steering = 0.0
         recovery_started = None
+        next_tick_time = monotonic()
         print(f"  t=  0.00s start in {machine.state.value}", flush=True)
 
         tick = 0
@@ -341,9 +357,15 @@ def run_pit_trial(
             pursuer_state = VehicleState.from_beamng(pursuer.state)
             lead_state = VehicleState.from_beamng(lead.state)
             if recovery_lane is None and pursuer_state.time - last_road_query >= ROAD_REFERENCE_INTERVAL:
+                heading_hint = (
+                    road_lane.heading if road_lane is not None
+                    else machine._road_heading if machine._road_heading is not None
+                    else pursuer_state.heading if machine.state is State.RECOVER
+                    else lead_state.heading
+                )
                 queried_lane = _road_lane_query(
                     beamng, pursuer.state,
-                    heading_hint=road_lane.heading if road_lane is not None else lead_state.heading,
+                    heading_hint=heading_hint,
                     vehicle_width=pursuer_size[1],
                 )
                 last_road_query = pursuer_state.time
@@ -370,6 +392,9 @@ def run_pit_trial(
                     print("  Road reference query failed; retaining the last valid road estimate.",
                           flush=True)
                     road_reference_warning = False
+            if (road_lane is not None and last_good_road_time is not None
+                    and pursuer_state.time - last_good_road_time > 1.0):
+                road_lane = None
             yaw_rate = pursuer_yaw.update(pursuer_state)
             lineup_lateral_speed_limit = None
             if (lineup_planner is not None
@@ -402,10 +427,12 @@ def run_pit_trial(
             road_reference_missing = machine.state is State.RECOVER and road_lane is None
             if road_reference_missing:
                 cmd = Command(steering=0.0, throttle=0.0, brake=1.0)
+                machine._recovery.reset()
             mpc_mode = None
             mpc_fallback = None
             mpc_fallback_route = None
             lineup_path = ()
+            lineup_mpc_used = False
             if lineup_mpc is not None and lineup_planner is not None:
                 if machine.state is State.LINE_UP:
                     lineup_active = True
@@ -420,9 +447,14 @@ def run_pit_trial(
                         )
                         mpc_fallback_route = "bounded steering, no throttle, limited braking"
                     else:
+                        active_speed_limit = (
+                            path_tracking_max_speed
+                            if pursuer_state.forward_speed <= path_tracking_max_speed
+                            else lineup_goal_speed_limit
+                        )
                         goal_speed = min(
                             machine.lineup_target_speed(pursuer_state, lead_state),
-                            lineup_goal_speed_limit,
+                            active_speed_limit,
                         )
                         plan = lineup_planner.plan(
                             pursuer_state,
@@ -445,6 +477,7 @@ def run_pit_trial(
                                 mpc_fallback_route = "state-machine LINE_UP command"
                             else:
                                 cmd = mpc_command
+                                lineup_mpc_used = True
                         else:
                             reason = f"planner: {plan.failure or 'no trajectory'}"
                             mpc_fallback_route = "state-machine LINE_UP command"
@@ -462,19 +495,26 @@ def run_pit_trial(
                     if not road_reference_missing and mpc_fallback is not None:
                         if "low-speed recovery throttle" in mpc_fallback:
                             mpc_fallback_route = "bounded low-speed recovery control"
-                        elif "coasting below MPC minimum speed" in mpc_fallback:
-                            mpc_fallback_route = "MPC coast below minimum speed"
                         else:
                             mpc_fallback_route = "MPC safe braking/neutral-steering command"
             road_edge_guard = False
             road_edge_limit = None
             if (machine.state is State.LINE_UP and road_lane is not None
-                    and last_good_road_time is not None
-                    and pursuer_state.time - last_good_road_time <= 1.0):
-                road_edge_limit = max(0.0, road_lane.half_width - LINEUP_ROAD_EDGE_MARGIN)
+                    and (
+                        recovery_lane is not None
+                        or (
+                            last_good_road_time is not None
+                            and pursuer_state.time - last_good_road_time <= 1.0
+                        )
+                    )):
+                road_edge_limit = road_lane.half_width
                 cmd, road_edge_guard = _lineup_road_guard(
-                    pursuer_state, cmd, road_lane, config, lineup_path,
+                    pursuer_state, cmd, road_lane, config, lineup_path, yaw_rate=yaw_rate,
                 )
+                if road_edge_guard:
+                    mpc_fallback_route = "road-corridor guard"
+            if lineup_mpc is not None and lineup_active and (road_edge_guard or not lineup_mpc_used):
+                lineup_mpc.reset(previous_steering=cmd.steering)
             if mpc_mode is None:
                 if last_mpc_log_signature is not None:
                     print(
@@ -562,6 +602,11 @@ def run_pit_trial(
                     "pit_entry": pit_entry,
                     "road_edge_guard": road_edge_guard,
                     "road_edge_limit_m": road_edge_limit,
+                    "road_edge_margin_m": (
+                        road_lane.half_width
+                        - abs(road_lane.cross_track_error(pursuer_state.x, pursuer_state.y))
+                        if road_lane is not None else None
+                    ),
                     "controller_mode": mpc_mode,
                     "control_route": mpc_fallback_route,
                     "fallback_reason": mpc_fallback,
@@ -635,7 +680,14 @@ def run_pit_trial(
             if machine.done and cmd.parkingbrake > 0.0:
                 break
             if realtime:
-                sleep(CONTROL_INTERVAL_STEPS / STEPS_PER_SECOND)
+                step_period = CONTROL_INTERVAL_STEPS / STEPS_PER_SECOND
+                now_wall = monotonic()
+                if next_tick_time < now_wall - step_period:
+                    next_tick_time = now_wall
+                next_tick_time += step_period
+                delay = next_tick_time - now_wall
+                if delay > 0.0:
+                    sleep(delay)
             else:
                 beamng.control.step(CONTROL_INTERVAL_STEPS)
             for vehicle in (lead, pursuer):

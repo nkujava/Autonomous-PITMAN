@@ -61,7 +61,7 @@ class MPCRecoveryTest(unittest.TestCase):
             small_drift = self.command(replace(car(y=0.18), time=6 * CONTROL_PERIOD))
             self.assertEqual(small_drift.steering, 0.0)
             larger_drift = self.command(replace(car(y=0.24), time=7 * CONTROL_PERIOD))
-            self.assertAlmostEqual(larger_drift.steering, 0.08)
+            self.assertAlmostEqual(larger_drift.steering, 0.06)
             self.assertLessEqual(abs(larger_drift.steering - small_drift.steering), MAX_STEERING_STEP)
 
     def test_light_throttle_only_when_settled(self):
@@ -322,6 +322,30 @@ class MPCRecoveryTest(unittest.TestCase):
         self.assertEqual(command.throttle, 0.0)
         self.assertGreater(command.brake, 0.0)
         self.assertEqual(self.mpc.last_fallback_reason, "missing, stale, or infeasible path reference")
+
+    def test_path_mode_allows_throttle_during_moderate_cornering_yaw_rate(self):
+        path = tuple(
+            TrajectorySample(i * CONTROL_PERIOD, i * 0.6, 0.0, 0.0, 0.0, 16.0)
+            for i in range(1, HORIZON + 1)
+        )
+        command = self.mpc.command(
+            car(speed=12.0), car(speed=16.0), road_heading=0.0,
+            yaw_rate=math.radians(12.0), lead_slow=False,
+            mode=MPCMode.PATH_TRACKING, path=path,
+        )
+        self.assertIsNone(self.mpc.last_fallback_reason)
+        self.assertGreater(command.throttle, 0.0)
+
+    def test_model_violation_below_min_speed_still_brakes(self):
+        command = self.command(car(speed=2.0), yaw_rate=math.radians(75.0))
+        self.assertEqual(command.throttle, 0.0)
+        self.assertEqual(command.brake, self.config.recover_brake)
+        self.assertIn("outside the MPC model envelope", self.mpc.last_fallback_reason)
+
+    def test_near_zero_speed_does_not_spike_sideslip_envelope(self):
+        command = self.command(car(speed=0.01, lateral_speed=-0.02))
+        self.assertIn("below MPC model speed range", self.mpc.last_fallback_reason)
+        self.assertGreater(command.throttle, 0.0)
 
 
 if __name__ == "__main__":
