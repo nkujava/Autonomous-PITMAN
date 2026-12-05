@@ -80,21 +80,36 @@ class PDRecoveryController:
         return Command(steering, min(throttle, c.recover_max_throttle), brake)
 
 
-def _make_mpc(config: PitConfig, *, lane: RecoveryLane | None = None) -> RecoveryController:
-    from .mpc_recovery import MPCRecoveryController
+def _make_mpc(
+    config: PitConfig, *, lane: RecoveryLane | None = None,
+    recovery_max_speed: float | None = None,
+    vehicle_model: str | None = None,
+) -> RecoveryController:
+    from .mpc_recovery import MAX_MODEL_SPEED, MPCRecoveryController
 
-    return MPCRecoveryController(config, lane=lane)
+    return MPCRecoveryController(
+        config, lane=lane,
+        recovery_max_speed=MAX_MODEL_SPEED if recovery_max_speed is None else recovery_max_speed,
+        vehicle_model=vehicle_model,
+    )
 
 
 def get_recovery_controller(
     name: str, *, lane: RecoveryLane | None = None,
+    recovery_max_speed: float | None = None,
+    vehicle_model: str | None = None,
 ) -> Callable[[PitConfig], RecoveryController]:
     """Resolve a trial config's recovery controller name to its constructor."""
     if not isinstance(name, str) or name not in _CONTROLLERS:
         available = ", ".join(sorted(_CONTROLLERS))
         raise ValueError(f"Unknown recovery_controller {name!r}. Available: {available}.")
-    if name == "mpc" and lane is not None:
-        return partial(_make_mpc, lane=lane)
+    if name == "mpc" and (
+        lane is not None or recovery_max_speed is not None or vehicle_model is not None
+    ):
+        return partial(
+            _make_mpc, lane=lane, recovery_max_speed=recovery_max_speed,
+            vehicle_model=vehicle_model,
+        )
     return _CONTROLLERS[name]
 
 
