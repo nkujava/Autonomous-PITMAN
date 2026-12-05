@@ -7,46 +7,103 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from controller import Command, VehicleState
-from controller.pit_state_machine import State
-from controller.pit_trial import _recovery_telemetry_phase
+from controller import Command, PitConfig, VehicleState
+from controller.pit_trial import _lineup_road_guard
+from controller.planner import TrajectorySample
+from controller.recovery import RecoveryLane
 from Scripts.run_telemetry import RunTelemetry
 from Scripts.run_trials import ROOT, read_config, run_scenario_script
 
 
-class RunTelemetryTest(unittest.TestCase):
-    def test_only_recovery_and_its_exit_are_recorded(self):
-        for state in (State.CHASE, State.LINE_UP, State.PIT, State.STOP):
-            self.assertIsNone(_recovery_telemetry_phase(state, None))
-        self.assertEqual(_recovery_telemetry_phase(State.RECOVER, None), "recover")
-        self.assertEqual(_recovery_telemetry_phase(State.STOP, 10.0), "stop")
-        self.assertEqual(_recovery_telemetry_phase(State.LINE_UP, 10.0), "recovery_ended")
+class LineupRoadGuardTest(unittest.TestCase):
+    def setUp(self):
+        self.lane = RecoveryLane(0.0, 0.0, 0.0, 2.5)
+        self.config = PitConfig()
 
-    def test_trial_runner_routes_recovery_samples_and_separates_replays(self):
+    def test_leaves_command_unchanged_inside_road_corridor(self):
+        state = VehicleState(0.0, 0.0, 0.0, 10.0, 0.0, 1.0, 0.0)
+        command = Command(steering=0.1, throttle=0.4)
+
+        corrected, guarded = _lineup_road_guard(state, command, self.lane, self.config)
+
+        self.assertFalse(guarded)
+        self.assertEqual(corrected, command)
+
+    def test_brakes_and_steers_inward_for_projected_edge_crossing(self):
+        state = VehicleState(0.0, 0.0, 1.8, 10.0, 1.0, 1.0, 0.0)
+        command = Command(throttle=0.5)
+
+        corrected, guarded = _lineup_road_guard(state, command, self.lane, self.config)
+
+        self.assertTrue(guarded)
+        self.assertGreater(corrected.steering, 0.0)
+        self.assertEqual(corrected.throttle, 0.0)
+        self.assertGreaterEqual(corrected.brake, self.config.recover_brake)
+
+    def test_corrects_when_planned_path_crosses_estimated_edge(self):
+        state = VehicleState(0.0, 0.0, 0.0, 10.0, 0.0, 1.0, 0.0)
+        path = (TrajectorySample(0.5, 10.0, 2.3, 0.0, 0.0, 10.0),)
+
+        corrected, guarded = _lineup_road_guard(
+            state, Command(throttle=0.5), self.lane, self.config, path,
+        )
+
+        self.assertTrue(guarded)
+        self.assertEqual(corrected.steering, 0.0)
+        self.assertEqual(corrected.throttle, 0.0)
+        self.assertGreater(corrected.brake, 0.0)
+
+
+class RunTelemetryTest(unittest.TestCase):
+    def test_trial_runner_routes_full_trial_samples_and_separates_replays(self):
         config = read_config(ROOT / "Configs" / "jv_hw_2_pit.yaml")
         with TemporaryDirectory() as folder:
             with RunTelemetry(Path(folder), "trials", {}) as log:
                 beamng = Mock()
                 scenario = Mock(vehicles={"lead": Mock(), "pursue": Mock()})
 
-                def fake_recovery(*args, recovery_sample, **kwargs):
+                def fake_trial(*args, trial_sample, **kwargs):
                     state = VehicleState(10, 1, 2, 12, 0, 1, 0)
-                    recovery_sample(state, Command(), z=3, yaw_rate=0, phase="recover",
-                                    lead_position=(4, 5, 6), recovery_elapsed_s=0, recovery_timeout_s=8)
-                    recovery_sample(state, None, z=3, yaw_rate=0, phase="recovery_ended")
+                    for phase, pit_entry, longitudinal, lateral in (
+                        ("chase", False, -20.0, 0.0),
+                        ("line_up", False, -4.0, 2.5),
+                        ("pit", True, -0.5, 0.2),
+                    ):
+                        trial_sample(
+                            state, Command(), z=3, yaw_rate=0, phase=phase,
+                            lead_position=(4, 5, 6), lead_vx_m_s=12, lead_vy_m_s=1,
+                            lead_heading_deg=90, lead_forward_speed_m_s=12,
+                            relative_longitudinal_m=longitudinal, relative_lateral_m=lateral,
+                            lineup_phase="speed matching" if phase == "line_up" else None,
+                            pit_entry=pit_entry,
+                        )
 
-                with patch("controller.pit_trial.run_pit_trial", side_effect=fake_recovery):
+                with patch("controller.pit_trial.run_pit_trial", side_effect=fake_trial):
                     for _ in range(2):
                         run_scenario_script(beamng, config, scenario, 1, "test_scenario", log)
             with (log.directory / "samples.csv").open(newline="", encoding="utf-8") as file:
                 rows = list(csv.DictReader(file))
-            self.assertEqual([row["case"] for row in rows], ["trial-1-run-1"] * 2 + ["trial-1-run-2"] * 2)
-            self.assertEqual([row["tick"] for row in rows], ["0", "1", "0", "1"])
-            self.assertEqual([row["steering"] for row in rows], ["0.0", "", "0.0", ""])
+            self.assertEqual(
+                [row["case"] for row in rows],
+                ["trial-1-run-1"] * 3 + ["trial-1-run-2"] * 3,
+            )
+            self.assertEqual([row["tick"] for row in rows], ["0", "1", "2", "0", "1", "2"])
+            self.assertEqual(
+                [row["phase"] for row in rows],
+                ["chase", "line_up", "pit", "chase", "line_up", "pit"],
+            )
+            self.assertEqual(
+                [row["pit_entry"] for row in rows],
+                ["False", "False", "True", "False", "False", "True"],
+            )
             self.assertEqual(
                 [(row["lead_x_m"], row["lead_y_m"], row["lead_z_m"]) for row in rows],
-                [("4", "5", "6"), ("", "", ""), ("4", "5", "6"), ("", "", "")],
+                [("4", "5", "6")] * 6,
             )
+            self.assertEqual(rows[1]["lineup_phase"], "speed matching")
+            self.assertEqual(rows[2]["relative_longitudinal_m"], "-0.5")
+            self.assertEqual(rows[2]["relative_lateral_m"], "0.2")
+            self.assertEqual(rows[2]["lead_heading_deg"], "90")
 
     def test_records_transition_only_when_each_stream_changes_phase(self):
         with TemporaryDirectory() as folder:

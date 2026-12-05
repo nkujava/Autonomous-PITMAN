@@ -197,12 +197,12 @@ def run_scenario_script(
     if log is not None:
         runs = log.metrics.setdefault("trial_runs", [])
         case = f"trial-{trial}-run-{len(runs) + 1}"
-        entry = {"case": case, "trial": trial, "records_recovery": "recovery_sample" in accepted,
+        entry = {"case": case, "trial": trial, "records_telemetry": "trial_sample" in accepted,
                  "status": "started"}
         runs.append(entry)
-        if entry["records_recovery"]:
+        if entry["records_telemetry"]:
             profile = config.recovery_controller or DEFAULT_RECOVERY_CONTROLLER
-            options["recovery_sample"] = partial(log.record, case=case, profile=profile)
+            options["trial_sample"] = partial(log.record, case=case, profile=profile)
     run(beamng, scenario, trial, **options)
     if entry is not None:
         entry["status"] = "returned"
@@ -321,7 +321,7 @@ def main() -> None:
         parser.error(str(error))
 
     settings = {"config": str(args.config.resolve()), "scenario": config.scenario, "level": config.level,
-                "trials": config.trials, "headless": args.headless, "telemetry_scope": "ego_recovery"}
+                "trials": config.trials, "headless": args.headless, "telemetry_scope": "full_trial"}
     with RunTelemetry(args.log_dir, "trials", settings) as log:
         print(f"Run artifacts: {log.directory.resolve()}", flush=True)
         run_trials(config, home, args.headless, exit_after_trials=args.exit_after_trials, log=log)
