@@ -27,6 +27,7 @@ from controller.mpc_recovery import (  # noqa: E402
 from controller.pit_state_machine import YawRateEstimator  # noqa: E402
 from controller.planner import PlannerLimits, RecedingHorizonPlanner, TrajectorySample  # noqa: E402
 from controller.recovery import RecoveryLane  # noqa: E402
+from Scripts.run_telemetry import DEFAULT_LOG_DIR, RunTelemetry  # noqa: E402
 
 
 HOST = "127.0.0.1"
@@ -159,9 +160,21 @@ def _apply(bng: BeamNGpy, vehicle: Vehicle, yaw: YawRateEstimator, command: Comm
     return state
 
 
+def _record_mpc_sample(
+    log: RunTelemetry | None, vehicle: Vehicle, state: VehicleState, sample: Sample, reason: str,
+) -> None:
+    if log is not None:
+        log.record(state, sample.command, z=vehicle.state["pos"][2], yaw_rate=sample.yaw_rate,
+                   phase=sample.mode, case="single_car", profile="mpc", reason=reason,
+                   heading_error_deg=math.degrees(sample.heading_error), cross_track_m=sample.cross_track,
+                   fallback_reason=sample.fallback_reason, controller_ms=sample.controller_ms,
+                   reference=sample.next_reference,
+                   used_path=sample.next_reference is not None and sample.fallback_reason is None)
+
+
 def _track_waypoint(
     bng: BeamNGpy, vehicle: Vehicle, state: VehicleState, yaw: YawRateEstimator,
-    lane: RecoveryLane, controller: MPCRecoveryController,
+    lane: RecoveryLane, controller: MPCRecoveryController, log: RunTelemetry | None,
 ) -> tuple[VehicleState, WaypointTrial]:
     """Follow a planned path toward an unoccupied waypoint on the test pad."""
     forward_x, forward_y = math.cos(lane.heading), math.sin(lane.heading)
@@ -179,11 +192,17 @@ def _track_waypoint(
             result = planner.plan(state, previous_curvature=yaw.rate / max(state.forward_speed, 1.0))
             if not result.samples:
                 vehicle.control(throttle=0.0, brake=0.6)
-                raise RuntimeError(f"Waypoint planning ended during the preview: {result.failure or 'arrived'}.")
+                reason = result.failure or "arrived"
+                if log is not None:
+                    log.record(state, Command(brake=0.6), z=vehicle.state["pos"][2], yaw_rate=yaw.rate,
+                               phase="planner_stopped", case="single_car", profile="mpc",
+                               reason=reason, planner_failure=reason)
+                raise RuntimeError(f"Waypoint planning ended during the preview: {reason}.")
             plan = result.samples
         sample = _control_sample(controller, state, yaw.rate, lane, start,
                                  mode=MPCMode.PATH_TRACKING, path=plan[offset:offset + HORIZON])
         samples.append(sample)
+        _record_mpc_sample(log, vehicle, state, sample, "Fixed waypoint reference")
         state = _apply(bng, vehicle, yaw, sample.command)
     return state, WaypointTrial(goal, samples)
 
@@ -192,6 +211,7 @@ def run_recovery(
     bng: BeamNGpy, vehicle: Vehicle, config: PitConfig, *,
     track_path: bool = False, start_speed: float = START_SPEED,
     smooth_recovery: bool = False, waypoint_only: bool = False, baseline_waypoint: bool = False,
+    log: RunTelemetry | None = None,
 ) -> tuple[RecoveryLane, list[Sample], WaypointTrial | None]:
     """Run a timed single-car disturbance and recovery on a clear surface."""
     bng.control.pause()
@@ -216,14 +236,18 @@ def run_recovery(
         waypoint_controller_type = MPCRecoveryController if baseline_waypoint else CalibratedWaypointMPC
         waypoint_controller = waypoint_controller_type(config, lane=lane)
         print(f"Tracking a fixed waypoint from {state.forward_speed:.2f} m/s.", flush=True)
-        state, waypoint = _track_waypoint(bng, vehicle, state, yaw, lane, waypoint_controller)
+        state, waypoint = _track_waypoint(bng, vehicle, state, yaw, lane, waypoint_controller, log)
     if waypoint_only:
         vehicle.control(steering=0.0, throttle=0.0, brake=0.6)
         return lane, [], waypoint
 
     print("Applying a steering disturbance and switching to MPC recovery.", flush=True)
     vehicle.control(steering=PULSE_STEERING, throttle=0.0, brake=0.0)
+    pulse = Command(steering=PULSE_STEERING)
     for _ in range(PULSE_TICKS):
+        if log is not None:
+            log.record(state, pulse, z=vehicle.state["pos"][2], yaw_rate=yaw.rate,
+                       phase="disturbance", case="single_car", profile="mpc", reason="Scripted steering pulse")
         bng.control.step(STEPS_PER_TICK)
         state = _poll(vehicle)
         yaw.update(state)
@@ -237,15 +261,17 @@ def run_recovery(
     for _ in range(RECOVERY_TICKS):
         sample = _control_sample(controller, state, yaw.rate, lane, handoff, mode=MPCMode.RECOVERY)
         samples.append(sample)
+        _record_mpc_sample(log, vehicle, state, sample, "Steering pulse ended")
         state = _apply(bng, vehicle, yaw, sample.command)
     vehicle.control(steering=0.0, throttle=0.0, brake=0.6)
     return lane, samples, waypoint
 
 
 def launch_trial(
-    home: Path, *, headless: bool, output: Path,
+    home: Path, *, headless: bool, output: Path | None = None,
     track_path: bool = False, start_speed: float = START_SPEED,
     smooth_recovery: bool = False, waypoint_only: bool = False, baseline_waypoint: bool = False,
+    log: RunTelemetry | None = None,
 ) -> dict:
     config = PitConfig()
     with socket.socket() as listener:
@@ -269,6 +295,7 @@ def launch_trial(
             lane, samples, waypoint = run_recovery(
                 bng, car, config, track_path=track_path, start_speed=start_speed,
                 smooth_recovery=smooth_recovery, waypoint_only=waypoint_only, baseline_waypoint=baseline_waypoint,
+                log=log,
             )
         finally:
             if bng.process is not None:
@@ -293,8 +320,11 @@ def launch_trial(
     if waypoint is not None:
         report["path_tracking"] = asdict(waypoint)
         report["waypoint_profile"] = "baseline" if baseline_waypoint else "calibrated"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    if log is not None:
+        log.write_report(report, output)
+    elif output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return summary
 
 
@@ -308,29 +338,33 @@ def main() -> int:
     parser.add_argument("--start-speed", type=float, default=START_SPEED, help="Requested launch speed in m/s")
     parser.add_argument("--smooth-recovery", action="store_true",
                         help="Try the smooth recovery profile in this single-car trial")
-    parser.add_argument("--output", type=Path, help="Path for JSON telemetry")
+    parser.add_argument("--output", type=Path, help="Also export the full JSON report to this path")
+    parser.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR, help="Parent directory for per-run artifacts")
     args = parser.parse_args()
     if not MIN_MODEL_SPEED <= args.start_speed <= MAX_MODEL_SPEED:
         parser.error(f"--start-speed must be within {MIN_MODEL_SPEED:g}–{MAX_MODEL_SPEED:g} m/s.")
-    default_name = "mpc_dual_mode_trial.json" if args.track_path else "mpc_recovery_trial.json"
-    if args.smooth_recovery:
-        default_name = "mpc_smooth_recovery_trial.json"
-    if args.waypoint_only:
-        default_name = "mpc_waypoint_trial.json"
-    output = args.output or ROOT / "artifacts" / default_name
-    summary = launch_trial(args.beamng_home.resolve(), headless=args.headless, output=output,
-                           track_path=args.track_path, start_speed=args.start_speed,
-                           smooth_recovery=args.smooth_recovery, waypoint_only=args.waypoint_only,
-                           baseline_waypoint=args.baseline_waypoint)
-    print(json.dumps(summary, indent=2), flush=True)
-    print(f"Telemetry: {output.resolve()}", flush=True)
-    if args.waypoint_only:
-        return int(summary["path_tracking"]["mpc_ticks"] != TRACK_TICKS)
-    if not summary["stable_hold_at_end"]:
-        print("Recovery did not hold stability through the end of the trial.", flush=True)
-    tracked = not args.track_path or summary["path_tracking"]["mpc_ticks"] > 0
-    return 0 if (tracked and summary["disturbed_at_handoff"] and summary["mpc_ticks"]
-                 and summary["stable_hold_at_end"]) else 1
+    settings = {"level": LEVEL, "vehicle": VEHICLE_MODEL, "vehicle_part_config": VEHICLE_PART_CONFIG,
+                "requested_start_speed_m_s": args.start_speed, "sample_period_s": CONTROL_PERIOD,
+                "track_path": args.track_path or args.waypoint_only, "waypoint_only": args.waypoint_only,
+                "waypoint_profile": "baseline" if args.baseline_waypoint else "calibrated",
+                "recovery_profile": "smooth" if args.smooth_recovery else "baseline"}
+    with RunTelemetry(args.log_dir, "mpc-recovery", settings) as log:
+        print(f"Run artifacts: {log.directory.resolve()}", flush=True)
+        summary = launch_trial(args.beamng_home.resolve(), headless=args.headless, output=args.output,
+                               track_path=args.track_path, start_speed=args.start_speed,
+                               smooth_recovery=args.smooth_recovery, waypoint_only=args.waypoint_only,
+                               baseline_waypoint=args.baseline_waypoint, log=log)
+        log.metrics = summary
+        print(json.dumps(summary, indent=2), flush=True)
+        if args.waypoint_only:
+            log.checks_passed = summary["path_tracking"]["mpc_ticks"] == TRACK_TICKS
+        else:
+            if not summary["stable_hold_at_end"]:
+                print("Recovery did not hold stability through the end of the trial.", flush=True)
+            tracked = not args.track_path or summary["path_tracking"]["mpc_ticks"] > 0
+            log.checks_passed = bool(tracked and summary["disturbed_at_handoff"] and summary["mpc_ticks"]
+                                     and summary["stable_hold_at_end"])
+        return int(not log.checks_passed)
 
 
 if __name__ == "__main__":

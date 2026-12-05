@@ -97,22 +97,22 @@ class LeadFrameTest(unittest.TestCase):
         self.assertAlmostEqual(machine.lineup_target_speed(aligned, lead), 2.0)
         self.assertAlmostEqual(machine.lineup_target_speed(ahead, lead), 2.0)
 
-    def test_terminal_lineup_target_is_exact_lead_speed_only_when_close(self):
+    def test_closing_speed_tapers_until_the_exact_lineup_point(self):
         c = PitConfig(lineup_behind=4.0, lineup_lateral=2.4)
         machine = PitStateMachine(c)
         machine._go(State.LINE_UP, 0.0, "terminal match fixture")
         machine._lineup_staging = False
         lead = lead_at(0.0, speed=12.0)
 
-        close = car(0.0, c.lineup_lateral, -4.0, speed=12.0)
+        near_but_behind = car(0.0, c.lineup_lateral, -7.0, speed=12.0)
+        at_point = car(0.0, c.lineup_lateral, -4.0, speed=12.0)
         far = car(0.0, c.lineup_lateral, -10.0, speed=12.0)
 
-        self.assertTrue(machine.lineup_match_position_reached(close, lead))
-        self.assertAlmostEqual(machine.lineup_target_speed(close, lead), 12.0)
-        self.assertFalse(machine.lineup_match_position_reached(far, lead))
+        self.assertGreater(machine.lineup_target_speed(near_but_behind, lead), 12.0)
+        self.assertAlmostEqual(machine.lineup_target_speed(at_point, lead), 12.0)
         self.assertGreater(machine.lineup_target_speed(far, lead), 12.0)
 
-    def test_final_planner_goal_is_actual_lineup_point(self):
+    def test_final_planner_goal_predicts_the_moving_lineup_point(self):
         c = PitConfig(side=-1, lineup_behind=4.0, lineup_lateral=2.4)
         machine = PitStateMachine(c)
         lead = lead_at(0.0)
@@ -126,11 +126,14 @@ class LeadFrameTest(unittest.TestCase):
         goal = car(0.0, goal_x, goal_y)
         longitudinal, lateral = machine.lead_frame(goal, lead)
 
-        self.assertAlmostEqual(longitudinal, -c.lineup_behind)
+        self.assertAlmostEqual(
+            longitudinal,
+            -c.lineup_behind + lead.forward_speed * c.lineup_target_prediction_time,
+        )
         self.assertAlmostEqual(lateral, c.side * c.lineup_lateral)
 
-    def test_line_up_speed_control_uses_configured_window(self):
-        config = PitConfig(speed_tolerance=1.0)
+    def test_line_up_speed_control_uses_narrow_deadband(self):
+        config = PitConfig(speed_tolerance=1.0, lineup_speed_deadband=0.25)
         lead = lead_at(0.0)
 
         within_window = PitStateMachine(config)
@@ -140,7 +143,8 @@ class LeadFrameTest(unittest.TestCase):
             car(0.0, config.lineup_lateral, -config.lineup_behind, speed=SPEED + 0.5),
             lead,
         )
-        self.assertEqual((command.throttle, command.brake), (0.0, 0.0))
+        self.assertEqual(command.throttle, 0.0)
+        self.assertGreater(command.brake, 0.0)
 
         above_window = PitStateMachine(config)
         above_window._go(State.LINE_UP, 0.0, "speed-window fixture")
@@ -161,6 +165,28 @@ class LeadFrameTest(unittest.TestCase):
         )
         self.assertGreater(command.throttle, 0.0)
         self.assertEqual(command.brake, 0.0)
+
+    def test_pit_entry_waits_until_pursuer_is_adjacent_not_merely_nearby(self):
+        c = PitConfig()
+        machine = PitStateMachine(c)
+        machine._go(State.LINE_UP, 0.0, "strict position fixture")
+        machine._lineup_staging = False
+
+        for t in (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30):
+            lead_speed = SPEED + 2.0 * t
+            lead_position = SPEED * t + t * t
+            lead = car(t, 0.0, lead_position, speed=lead_speed)
+            pursuer = car(
+                t,
+                c.lineup_lateral,
+                lead_position - c.lineup_behind - 1.0,
+                speed=lead_speed - 0.5,
+            )
+            command = machine.update(pursuer, lead)
+
+        self.assertIs(machine.state, State.LINE_UP)
+        self.assertEqual(machine.pit_attempts, 0)
+        self.assertGreater(command.throttle, 0.0)
 
     def test_lineup_lookahead_grows_with_speed_and_softens_staging_turn(self):
         config = PitConfig(side=1, lineup_lookahead_time=0.75)
@@ -497,7 +523,7 @@ class TransitionTest(unittest.TestCase):
             pursuer = car(
                 t, c.lineup_lateral + 0.2,
                 SPEED * t - c.lineup_behind + 0.5,
-                speed=SPEED + 0.75,
+                speed=SPEED + 0.5,
             )
             machine.update(pursuer, lead)
 

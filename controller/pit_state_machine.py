@@ -143,9 +143,9 @@ class PitConfig:
     lineup_lookahead_time: float = 0.75  # s minimum preview time for high-speed LINE_UP steering
     max_closing_speed: float = 8.0     # m/s max speed difference while closing the gap
     gap_gain: float = 2              # (m/s) per m of longitudinal error
-    lineup_match_enter_distance: float = 3.0  # m longitudinal window for exact Lead-speed matching
-    lineup_match_enter_lateral: float = 0.6  # m lateral window for exact Lead-speed matching
-    lineup_terminal_acceleration: float = 1.5  # m/s^2 near the final lineup point
+    lineup_speed_deadband: float = 0.25  # m/s
+    lineup_target_prediction_time: float = 0.75  # s
+    lineup_terminal_acceleration: float = 2.0  # m/s^2 near the final lineup point
     lineup_terminal_deceleration: float = 2.5  # m/s^2 near the final lineup point
     lineup_staging_clearance: float = 2.0  # m behind the Lead's footprint before moving alongside
     pit_contact_grace_time: float = 0.6  # s to establish PIT contact before yaw-only aborts
@@ -154,6 +154,9 @@ class PitConfig:
     speed_tolerance: float = 2.5             # m/s
     longitudinal_tolerance: float = 1.5      # m
     lateral_tolerance: float = 0.9           # m
+    pit_entry_speed_tolerance: float = 0.5  # m/s; effective gate is also capped by speed_tolerance
+    pit_entry_longitudinal_tolerance: float = 0.75  # m
+    pit_entry_lateral_tolerance: float = 0.6  # m
     pit_entry_lateral_clearance: float = 0.05  # m beyond estimated footprint overlap
     heading_tolerance: float = math.radians(12)
     min_lead_speed: float = 4.0              # m/s; no PIT on a stationary car
@@ -315,6 +318,17 @@ class PitStateMachine:
         if (not math.isfinite(self.config.speed_tolerance)
                 or self.config.speed_tolerance < 0.0):
             raise ValueError("speed_tolerance must be finite and non-negative.")
+        if (not math.isfinite(self.config.lineup_speed_deadband)
+                or self.config.lineup_speed_deadband < 0.0):
+            raise ValueError("lineup_speed_deadband must be finite and non-negative.")
+        for name in (
+            "lineup_target_prediction_time", "pit_entry_speed_tolerance",
+            "pit_entry_longitudinal_tolerance", "pit_entry_lateral_tolerance",
+            "lineup_terminal_acceleration", "lineup_terminal_deceleration",
+        ):
+            value = getattr(self.config, name)
+            if not math.isfinite(value) or value <= 0.0:
+                raise ValueError(f"{name} must be positive and finite.")
         self.state = State.CHASE
         self.transitions: list[Transition] = []
         self.pit_attempts = 0
@@ -397,9 +411,11 @@ class PitStateMachine:
             # accelerate/brake and align both to this exact moving goal.
             planner_longitudinal = target_longitudinal
         lateral = self.config.side * self.config.lineup_lateral
+        lead_x = lead.x + lead.vx * self.config.lineup_target_prediction_time
+        lead_y = lead.y + lead.vy * self.config.lineup_target_prediction_time
         return (
-            lead.x + lead.hx * planner_longitudinal + lead.hy * lateral,
-            lead.y + lead.hy * planner_longitudinal - lead.hx * lateral,
+            lead_x + lead.hx * planner_longitudinal + lead.hy * lateral,
+            lead_y + lead.hy * planner_longitudinal - lead.hx * lateral,
         )
 
     def lineup_lookahead(self, pursuer: VehicleState) -> float:
@@ -440,26 +456,15 @@ class PitStateMachine:
             and c.side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
         )
 
-    def lineup_match_position_reached(self, pursuer: VehicleState, lead: VehicleState) -> bool:
-        """Whether the Pursuer is close enough to use exact Lead-speed matching."""
-        longitudinal, lateral = self.lead_frame(pursuer, lead)
-        return (
-            abs(longitudinal + self.config.lineup_behind) <= self.config.lineup_match_enter_distance
-            and abs(lateral - self.config.side * self.config.lineup_lateral)
-            <= self.config.lineup_match_enter_lateral
-        )
-
     def lineup_target_speed(self, pursuer: VehicleState, lead: VehicleState) -> float:
-        """Return the staged closing target or exact Lead speed at the terminal point."""
-        longitudinal, lateral = self.lead_frame(pursuer, lead)
+        """Taper closing speed with remaining distance, reaching Lead speed at the target."""
+        longitudinal, _ = self.lead_frame(pursuer, lead)
         target_longitudinal = -self.config.lineup_behind
 
         if self._lineup_staging:
             target_longitudinal -= (
                 self.config.contact_longitudinal + self.config.lineup_staging_clearance
             )
-        elif self.lineup_match_position_reached(pursuer, lead):
-            return max(0.0, lead.forward_speed)
 
         gap_error = target_longitudinal - longitudinal
         closing_speed = clamp(
@@ -731,9 +736,13 @@ class PitStateMachine:
                 speed_error = pursuer.forward_speed - lead.forward_speed
                 aligned = (
                     lead.forward_speed >= c.min_lead_speed
-                    and abs(speed_error) <= c.speed_tolerance
-                    and abs(longitudinal + c.lineup_behind) <= c.longitudinal_tolerance
-                    and abs(lateral - c.side * c.lineup_lateral) <= c.lateral_tolerance
+                    and abs(speed_error) <= min(
+                        c.pit_entry_speed_tolerance, c.speed_tolerance,
+                    )
+                    and abs(longitudinal + c.lineup_behind)
+                    <= c.pit_entry_longitudinal_tolerance
+                    and abs(lateral - c.side * c.lineup_lateral)
+                    <= c.pit_entry_lateral_tolerance
                     and c.side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
                     and not self.in_contact(longitudinal, lateral)
                     and abs(wrap_angle(pursuer.heading - lead.heading)) <= c.heading_tolerance
@@ -748,15 +757,12 @@ class PitStateMachine:
                 else:
                     target_speed = self.lineup_target_speed(pursuer, lead)
                     speed_error = target_speed - pursuer.forward_speed
-                    if abs(speed_error) <= c.speed_tolerance:
+                    if abs(speed_error) <= c.lineup_speed_deadband:
                         self._lineup_speed.reset()
                         throttle, brake = 0.0, 0.0
                     else:
-                        speed_boundary = target_speed - math.copysign(
-                            c.speed_tolerance, speed_error,
-                        )
                         throttle, brake = self._lineup_speed.command(
-                            pursuer.forward_speed, speed_boundary,
+                            pursuer.forward_speed, target_speed,
                         )
                     steering = self._track_offset_line(
                         pursuer, lead, c.side * c.lineup_lateral,
