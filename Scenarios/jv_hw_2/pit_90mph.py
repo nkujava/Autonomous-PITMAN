@@ -18,4 +18,5 @@ run = _make_run(
     _start_fast_lead,
     timeout_seconds=45.0,
     lineup_mpc_max_speed=44.0,
+    recovery_mpc_max_speed=44.0,
 )

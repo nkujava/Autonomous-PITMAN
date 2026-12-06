@@ -6,18 +6,20 @@ does not import BeamNGpy itself.
 
 from __future__ import annotations
 
-from math import atan2, dist, hypot, isfinite, pi
-import time
-from time import sleep
-from typing import Callable, Optional
+from math import atan2, cos, degrees, dist, hypot, isfinite, pi, sin
+from time import monotonic, sleep
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
-from .control import Command, wrap_angle
+from .control import Command, clamp, wrap_angle
 from .config_loader import load_pit_overrides, resolve_config_path
 from .metrics import (
     MetricsCollector, PitMetrics, TrialMetrics, compute_trial_summary, create_trial_collector, ConsoleSink
 )
 from .pit_state_machine import PitConfig, PitStateMachine, State, VehicleState, YawRateEstimator
 from .recovery import DEFAULT_RECOVERY_CONTROLLER, RecoveryLane
+
+if TYPE_CHECKING:
+    from .planner import TrajectorySample
 
 STEPS_PER_SECOND = 60
 POLICE_LIGHTBAR = 1    # BeamNGpy set_lights lightbar: 0 off, 1 on, 2 higher intensity
@@ -31,6 +33,8 @@ FALLBACK_SIZES = {"fullsize": (5.3, 2.0), "vivace": (4.3, 1.8), "etk800": (4.7, 
 DEFAULT_SIZE = (4.8, 1.9)
 ROAD_REFERENCE_INTERVAL = 0.5
 ROAD_TOTAL_WIDTH = 7.0
+ROAD_PROJECTION_TOLERANCE = 2.5
+LINEUP_ROAD_EDGE_MARGIN = 0.35
 
 
 def _road_lane_from_response(
@@ -71,9 +75,70 @@ def _road_lane_query(beamng, state: dict, *, heading_hint: float,
             a.x + fraction * dx, a.y + fraction * dy, dx, dy)
     """
     response = beamng.control.queue_lua_command(command, response=True)
-    return _road_lane_from_response(
+    lane = _road_lane_from_response(
         response, heading_hint=heading_hint, vehicle_width=vehicle_width,
     )
+    if lane is None or hypot(lane.x - px, lane.y - py) > ROAD_TOTAL_WIDTH / 2 + ROAD_PROJECTION_TOLERANCE:
+        return None
+    return lane
+
+
+def _lineup_road_guard(
+    pursuer: VehicleState, command: Command, lane: RecoveryLane, config: PitConfig,
+    path: Sequence[TrajectorySample] = (), *, yaw_rate: float = 0.0,
+) -> tuple[Command, bool]:
+    """Brake and steer inward when a maneuver risks crossing the estimated road edge."""
+    offset = lane.cross_track_error(pursuer.x, pursuer.y)
+    lateral_speed = -pursuer.vx * sin(lane.heading) + pursuer.vy * cos(lane.heading)
+    safe_half_width = lane.half_width - LINEUP_ROAD_EDGE_MARGIN
+    if safe_half_width <= 0.0:
+        return Command(steering=0.0, brake=1.0), True
+
+    horizon = max(0.25, min(0.75, config.lineup_lookahead_time))
+    projected_offset = (
+        offset + lateral_speed * horizon
+        + 0.5 * pursuer.forward_speed * yaw_rate * horizon**2
+    )
+    path_offset = next(
+        (lane.cross_track_error(sample.x, sample.y) for sample in path[:20]
+         if abs(lane.cross_track_error(sample.x, sample.y)) > lane.half_width),
+        None,
+    )
+    if (abs(offset) <= lane.half_width and abs(projected_offset) <= lane.half_width
+            and path_offset is None):
+        return command, False
+
+    if abs(offset) > lane.half_width:
+        target_offset = (1.0 if offset >= 0.0 else -1.0) * safe_half_width * 0.65
+    elif path_offset is not None:
+        target_offset = (1.0 if path_offset >= 0.0 else -1.0) * safe_half_width * 0.65
+    else:
+        target_offset = clamp(
+            offset * 0.5,
+            -safe_half_width * 0.5,
+            safe_half_width * 0.5,
+        )
+    station = (
+        (pursuer.x - lane.x) * cos(lane.heading)
+        + (pursuer.y - lane.y) * sin(lane.heading)
+    )
+    lookahead = max(config.lookahead, pursuer.forward_speed * config.lineup_lookahead_time)
+    ahead = station + lookahead
+    aim_x = lane.x + cos(lane.heading) * ahead - sin(lane.heading) * target_offset
+    aim_y = lane.y + sin(lane.heading) * ahead + cos(lane.heading) * target_offset
+    to_x, to_y = aim_x - pursuer.x, aim_y - pursuer.y
+    angle = atan2(pursuer.hx * to_y - pursuer.hy * to_x,
+                  pursuer.hx * to_x + pursuer.hy * to_y)
+    max_guard_steering = min(
+        config.max_steering,
+        config.max_steering * 15.0 / max(pursuer.forward_speed, 15.0),
+    )
+    steering = clamp(-config.steer_gain * angle, -max_guard_steering, max_guard_steering)
+    return Command(
+        steering=steering,
+        throttle=0.0,
+        brake=max(command.brake, config.recover_brake),
+    ), True
 
 
 def _mpc_fallback_category(reason: str) -> str:
@@ -125,9 +190,11 @@ def run_pit_trial(
     recovery_controller: str = DEFAULT_RECOVERY_CONTROLLER,
     recovery_lane: RecoveryLane | None = None,
     lineup_mpc_max_speed: float | None = None,
+    recovery_mpc_max_speed: float | None = None,
     focus: str | None = None,
     realtime: bool = False,
     abort: Callable[[], bool] | None = None,
+    trial_sample: Callable[..., None] | None = None,
     metrics_collector: Optional[MetricsCollector] = None,
     **config_overrides,
 ) -> PitStateMachine:
@@ -144,7 +211,8 @@ def run_pit_trial(
     controller/configs/ (or is a path, or None for PitConfig defaults);
     ``config_overrides`` are applied on top of it. ``recovery_controller``
     selects the feedback controller used in RECOVER. ``recovery_lane`` optionally
-    gives MPC a surveyed straight reference. Returns the state machine so callers
+    gives MPC a surveyed straight reference. ``trial_sample`` observes telemetry
+    throughout the run. Returns the state machine so callers
     can inspect ``transitions`` and ``pit_attempts``.
     ``lineup_mpc_max_speed`` experimentally extends PATH_TRACKING only; RECOVER
     retains its normal MPC speed envelope.
@@ -160,16 +228,21 @@ def run_pit_trial(
           f"Pursuer {getattr(pursuer, 'model', '?')} {pursuer_size[0]:.2f}x{pursuer_size[1]:.2f} m; "
           f"line-up {config.lineup_behind:.2f} m behind, {config.lineup_lateral:.2f} m to the "
           f"{'right' if config.side > 0 else 'left'}", flush=True)
+    pursuer_model = getattr(pursuer, "model", None)
+    mpc_vehicle_model = "etk800" if pursuer_model == "etk800" else None
     machine = PitStateMachine(
         config, recovery_controller=recovery_controller, recovery_lane=recovery_lane,
+        recovery_max_speed=recovery_mpc_max_speed,
+        vehicle_model=mpc_vehicle_model,
     )
     print(f"  Recovery controller: {recovery_controller}", flush=True)
 
     # Initialize metrics collector if provided
-    trial_id = f"trial_{int(time.time())}"
+    trial_id = f"trial_{int(monotonic())}"
     if metrics_collector is None:
         metrics_collector = MetricsCollector([ConsoleSink()])
     trial = metrics_collector.start_trial(trial_id)
+
     lineup_mpc = None
     lineup_planner = None
     if recovery_controller == "mpc":
@@ -179,8 +252,8 @@ def run_pit_trial(
         )
         print(f"  MPC reference: {reference}", flush=True)
         from .mpc_recovery import (
-            MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MIN_MODEL_SPEED,
-            MPCMode, MPCRecoveryController,
+            MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MAX_PATH_TRACKING_THROTTLE,
+            MIN_MODEL_SPEED, MPCMode, MPCRecoveryController, THROTTLE_GAIN,
         )
         from .planner import (
             PlannerLimits, RecedingHorizonPlanner, recoverable_lateral_speed_limit,
@@ -194,6 +267,7 @@ def run_pit_trial(
                 f"lineup_mpc_max_speed must be greater than {MAX_MODEL_SPEED:g} and "
                 f"at most {MAX_EXPERIMENTAL_PATH_SPEED:g} m/s."
             )
+        active_recovery_max_speed = recovery_mpc_max_speed or MAX_MODEL_SPEED
         path_tracking_max_speed = lineup_mpc_max_speed or MAX_MODEL_SPEED
         planner_max_speed = (
             max(LINEUP_PLANNER_MAX_SPEED, path_tracking_max_speed + 1.0)
@@ -206,7 +280,11 @@ def run_pit_trial(
         lineup_planner = RecedingHorizonPlanner(
             limits=PlannerLimits(
                 max_speed=planner_max_speed,
-                max_acceleration=1.5, max_deceleration=2.5,
+                max_acceleration=max(
+                    config.lineup_terminal_acceleration,
+                    THROTTLE_GAIN * MAX_PATH_TRACKING_THROTTLE,
+                ),
+                max_deceleration=config.lineup_terminal_deceleration,
                 max_lateral_acceleration=6.0,
             ),
         )
@@ -215,9 +293,10 @@ def run_pit_trial(
             config,
             lane=RecoveryLane(0.0, 0.0, 0.0, half_width=lineup_lane_width),
             path_tracking_max_speed=path_tracking_max_speed,
+            vehicle_model=mpc_vehicle_model,
         )
         print(
-            f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{MAX_MODEL_SPEED:.1f} m/s; "
+            f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{active_recovery_max_speed:.1f} m/s; "
             f"LINE_UP MPC envelope: {MIN_MODEL_SPEED:.1f}-{path_tracking_max_speed:.1f} m/s "
             f"({MIN_MODEL_SPEED * 2.23694:.0f}-{path_tracking_max_speed * 2.23694:.0f} mph); "
             f"planner range: 0.0-{planner_max_speed:.1f} m/s. "
@@ -271,6 +350,7 @@ def run_pit_trial(
         pursuer_yaw.update(VehicleState.from_beamng(pursuer.state))
         road_lane = recovery_lane
         last_road_query = float("-inf")
+        last_good_road_time = None
         road_reference_warning = False
         road_reference_reported = recovery_lane is not None
         lineup_active = False
@@ -282,7 +362,15 @@ def run_pit_trial(
         lineup_peak_yaw_rate = 0.0
         lineup_peak_lateral_accel = 0.0
         lineup_peak_steering = 0.0
+        recovery_started = None
+        next_tick_time = monotonic()
         print(f"  t=  0.00s start in {machine.state.value}", flush=True)
+
+        # Initialize metrics collector if provided
+        trial_id = f"trial_{int(monotonic())}"
+        if metrics_collector is None:
+            metrics_collector = MetricsCollector([ConsoleSink()])
+        trial = metrics_collector.start_trial(trial_id)
 
         tick = 0
         while pursuer.state["time"] - start < timeout:
@@ -298,14 +386,20 @@ def run_pit_trial(
             pursuer_state = VehicleState.from_beamng(pursuer.state)
             lead_state = VehicleState.from_beamng(lead.state)
             if recovery_lane is None and pursuer_state.time - last_road_query >= ROAD_REFERENCE_INTERVAL:
+                heading_hint = (
+                    road_lane.heading if road_lane is not None
+                    else machine._road_heading if machine._road_heading is not None
+                    else pursuer_state.heading if machine.state is State.RECOVER
+                    else lead_state.heading
+                )
                 queried_lane = _road_lane_query(
                     beamng, pursuer.state,
-                    heading_hint=road_lane.heading if road_lane is not None else lead_state.heading,
-                    vehicle_width=pursuer_size[1],
+                    heading_hint=heading_hint, vehicle_width=pursuer_size[1],
                 )
                 last_road_query = pursuer_state.time
                 if queried_lane is not None:
                     road_lane = queried_lane
+                    last_good_road_time = pursuer_state.time
                     road_reference_warning = False
                     if not road_reference_reported:
                         print(
@@ -326,6 +420,9 @@ def run_pit_trial(
                     print("  Road reference query failed; retaining the last valid road estimate.",
                           flush=True)
                     road_reference_warning = False
+            if (road_lane is not None and last_good_road_time is not None
+                    and pursuer_state.time - last_good_road_time > 1.0):
+                road_lane = None
             yaw_rate = pursuer_yaw.update(pursuer_state)
             lineup_lateral_speed_limit = None
             if (lineup_planner is not None
@@ -354,6 +451,7 @@ def run_pit_trial(
                 ct = road_lane.cross_track_error(pursuer_state.x, pursuer_state.y)
                 trial.add_sample("cross_track_error_m", ct, "m")
                 trial.add_sample("heading_error_deg", wrap_angle(pursuer_state.heading - road_lane.heading) * 180 / pi, "deg")
+
             if machine.state is State.LINE_UP:
                 phase = machine.lineup_phase
                 if phase != lineup_phase:
@@ -374,6 +472,8 @@ def run_pit_trial(
             mpc_mode = None
             mpc_fallback = None
             mpc_fallback_route = None
+            lineup_path = ()
+            lineup_mpc_used = False
             if lineup_mpc is not None and lineup_planner is not None:
                 if machine.state is State.LINE_UP:
                     lineup_active = True
@@ -388,9 +488,14 @@ def run_pit_trial(
                         )
                         mpc_fallback_route = "bounded steering, no throttle, limited braking"
                     else:
+                        active_speed_limit = (
+                            path_tracking_max_speed
+                            if pursuer_state.forward_speed <= path_tracking_max_speed
+                            else lineup_goal_speed_limit
+                        )
                         goal_speed = min(
                             machine.lineup_target_speed(pursuer_state, lead_state),
-                            lineup_goal_speed_limit,
+                            active_speed_limit,
                         )
                         plan = lineup_planner.plan(
                             pursuer_state,
@@ -400,6 +505,7 @@ def run_pit_trial(
                             ),
                             goal_speed=goal_speed,
                         )
+                        lineup_path = plan.samples
                         if plan.samples:
                             mpc_command = lineup_mpc.command(
                                 pursuer_state, lead_state, road_heading=lead_state.heading,
@@ -412,6 +518,7 @@ def run_pit_trial(
                                 mpc_fallback_route = "state-machine LINE_UP command"
                             else:
                                 cmd = mpc_command
+                                lineup_mpc_used = True
                         else:
                             reason = f"planner: {plan.failure or 'no trajectory'}"
                             mpc_fallback_route = "state-machine LINE_UP command"

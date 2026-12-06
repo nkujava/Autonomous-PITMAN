@@ -41,11 +41,18 @@ lineup_stabilization_timeout: 1.0 # s outside planner bound before RECOVER
 # --- LINE_UP: closing in ----------------------------------------------------
 lookahead: 8.0             # m pure-pursuit look-ahead
 lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
-max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
-gap_gain: 2.0              # (m/s) per m of longitudinal gap error
 lineup_controller: pure_pursuit  # "pure_pursuit" or "stanley"
 stanley_cross_track_gain: 1.0    # cross-track error gain for Stanley
 stanley_wheelbase: 2.8           # m, for curvature feedforward
+lineup_speed_deadband: 0.25 # m/s speed-control deadband during LINE_UP
+lineup_target_prediction_time: 0.75 # s predict moving Lead target for MPC path
+lineup_terminal_acceleration: 2.0 # m/s^2 near the final lineup point
+lineup_terminal_deceleration: 2.5 # m/s^2 near the final lineup point
+max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
+gap_gain: 2.0              # (m/s) per m of longitudinal gap error
+lineup_staging_clearance: 2.0  # m behind the Lead's footprint before moving alongside
+pit_contact_grace_time: 0.6  # s to establish PIT contact before yaw-only aborts
+
 max_throttle: 1.0
 max_brake: 0.6
 speed_kp: 0.25
@@ -55,9 +62,12 @@ steer_gain: 1.2            # steering per rad of pure-pursuit angle
 max_steering: 0.5
 
 # --- LINE_UP -> PIT entry tolerances ----------------------------------------
-speed_tolerance: 2.5        # m/s half-width of the LINE_UP speed window and PIT-entry tolerance
+speed_tolerance: 2.5        # m/s legacy upper cap for PIT-entry speed tolerance
 longitudinal_tolerance: 1.5 # m
 lateral_tolerance: 0.9      # m
+pit_entry_speed_tolerance: 0.5 # m/s relative to Lead
+pit_entry_longitudinal_tolerance: 0.75 # m from the rear-quarter target
+pit_entry_lateral_tolerance: 0.6 # m from the side-offset target
 heading_tolerance: 12       # deg
 min_lead_speed: 4.0         # m/s
 entry_hold_time: 0.2        # s
