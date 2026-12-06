@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from controller import Command, PitConfig, VehicleState
-from controller.pit_trial import _lineup_road_guard, _road_lane_query
+from controller.pit_trial import _lineup_road_guard, _road_lane_query, _road_lanes_query
 from controller.planner import TrajectorySample
 from controller.recovery import RecoveryLane
 from Scripts.run_telemetry import RunTelemetry
@@ -52,6 +52,7 @@ class LineupRoadGuardTest(unittest.TestCase):
         self.assertLess(corrected.steering, 0.0)
         self.assertEqual(corrected.throttle, 0.0)
         self.assertGreater(corrected.brake, 0.0)
+        self.assertLess(corrected.brake, self.config.recover_brake)
 
     def test_allows_lineup_target_inside_physical_road_corridor(self):
         state = VehicleState(0.0, 0.0, 2.4, 10.0, 0.0, 1.0, 0.0)
@@ -110,6 +111,20 @@ class LineupRoadGuardTest(unittest.TestCase):
         for config_path in sorted((ROOT / "Configs").glob("*.yaml")):
             with self.subTest(config=config_path.name):
                 read_config(config_path)
+
+    def test_batched_road_lanes_query_parses_both_vehicles(self):
+        beamng = Mock()
+        beamng.control.queue_lua_command.return_value = "1.0,2.0,1.0,0.0|25.0,1.0,1.0,0.0,6.0"
+        p_lane, l_lane = _road_lanes_query(
+            beamng, {"pos": (1.0, 2.5, 0.0)}, {"pos": (25.0, -0.5, 0.0)},
+            pursuer_heading_hint=0.0, lead_heading_hint=0.0, vehicle_width=1.9,
+        )
+        self.assertIsNotNone(p_lane)
+        self.assertIsNotNone(l_lane)
+        self.assertAlmostEqual(p_lane.cross_track_error(1.0, 2.5), 0.5)
+        self.assertAlmostEqual(p_lane.half_width, 3.5 - 0.95)
+        self.assertAlmostEqual(l_lane.cross_track_error(25.0, -0.5), -1.5)
+        self.assertAlmostEqual(l_lane.half_width, 6.0 - 0.95)
 
 
 class RunTelemetryTest(unittest.TestCase):

@@ -30,54 +30,117 @@ FALLBACK_SIZES = {"fullsize": (5.3, 2.0), "vivace": (4.3, 1.8), "etk800": (4.7, 
 DEFAULT_SIZE = (4.8, 1.9)
 ROAD_REFERENCE_INTERVAL = 0.5
 ROAD_TOTAL_WIDTH = 7.0
+MAX_ROAD_HALF_WIDTH = 7.5
 ROAD_PROJECTION_TOLERANCE = 2.5
 LINEUP_ROAD_EDGE_MARGIN = 0.35
 
 
 def _road_lane_from_response(
     response: str, *, heading_hint: float, vehicle_width: float,
-) -> RecoveryLane | None:
+) -> tuple[RecoveryLane, float] | RecoveryLane | None:
     """Parse a closest-road projection and orient it consistently with traffic."""
+    lane_and_radius = _parse_road_response(
+        response, heading_hint=heading_hint, vehicle_width=vehicle_width,
+    )
+    return None if lane_and_radius is None else lane_and_radius[0]
+
+
+def _parse_road_response(
+    response: str, *, heading_hint: float, vehicle_width: float,
+) -> tuple[RecoveryLane, float] | None:
     try:
-        x, y, dx, dy = (float(value) for value in response.split(","))
+        parts = [float(value) for value in response.split(",")]
     except (AttributeError, ValueError):
         return None
+    if len(parts) not in (4, 5):
+        return None
+    x, y, dx, dy = parts[:4]
+    raw_radius = parts[4] if len(parts) == 5 else 0.0
     norm = hypot(dx, dy)
-    if (not all(isfinite(value) for value in (x, y, dx, dy, norm, heading_hint, vehicle_width))
+    if (not all(isfinite(value) for value in (x, y, dx, dy, raw_radius, norm, heading_hint, vehicle_width))
             or norm < 1e-3 or vehicle_width <= 0.0):
         return None
     heading = atan2(dy, dx)
     if abs(wrap_angle(heading - heading_hint)) > pi / 2:
         heading = wrap_angle(heading + pi)
-    usable_half_width = max(0.5, ROAD_TOTAL_WIDTH / 2 - vehicle_width / 2)
-    return RecoveryLane(x, y, heading, usable_half_width)
+    road_half_width = clamp(raw_radius, ROAD_TOTAL_WIDTH / 2, MAX_ROAD_HALF_WIDTH) if raw_radius > 0.0 else ROAD_TOTAL_WIDTH / 2
+    usable_half_width = max(0.5, road_half_width - vehicle_width / 2)
+    return RecoveryLane(x, y, heading, usable_half_width), road_half_width
+
+
+def _road_projection_lua(px: float, py: float, pz: float) -> str:
+    """Return a Lua snippet projecting one world position onto its nearest road edge."""
+    return f"""
+        (function()
+            local position = vec3({px:.6f}, {py:.6f}, {pz:.6f})
+            local first, second = map.findClosestRoad(position)
+            if not first or not second then return "" end
+            local nodes = map.getMap().nodes
+            local a_node, b_node = nodes[first], nodes[second]
+            local a, b = a_node.pos, b_node.pos
+            local dx, dy = b.x - a.x, b.y - a.y
+            local length2 = dx * dx + dy * dy
+            if length2 < 0.000001 then return "" end
+            local fraction = ((position.x - a.x) * dx + (position.y - a.y) * dy) / length2
+            fraction = math.max(0, math.min(1, fraction))
+            local r = (a_node.radius and b_node.radius) and math.min(a_node.radius, b_node.radius) or 0
+            return string.format("%.6f,%.6f,%.6f,%.6f,%.6f",
+                a.x + fraction * dx, a.y + fraction * dy, dx, dy, r)
+        end)()
+    """
+
+
+def _checked_road_lane(
+    response: str, *, px: float, py: float, heading_hint: float, vehicle_width: float,
+) -> RecoveryLane | None:
+    parsed = _parse_road_response(
+        response, heading_hint=heading_hint, vehicle_width=vehicle_width,
+    )
+    if parsed is None:
+        return None
+    lane, road_half_width = parsed
+    if hypot(lane.x - px, lane.y - py) > road_half_width + ROAD_PROJECTION_TOLERANCE:
+        return None
+    return lane
 
 
 def _road_lane_query(beamng, state: dict, *, heading_hint: float,
                      vehicle_width: float) -> RecoveryLane | None:
     """Find the nearest road centerline point and local tangent through BeamNG's map API."""
     px, py, pz = (float(value) for value in state["pos"][:3])
-    command = f"""
-        local position = vec3({px:.6f}, {py:.6f}, {pz:.6f})
-        local first, second = map.findClosestRoad(position)
-        if not first or not second then return "" end
-        local nodes = map.getMap().nodes
-        local a, b = nodes[first].pos, nodes[second].pos
-        local dx, dy = b.x - a.x, b.y - a.y
-        local length2 = dx * dx + dy * dy
-        if length2 < 0.000001 then return "" end
-        local fraction = ((position.x - a.x) * dx + (position.y - a.y) * dy) / length2
-        fraction = math.max(0, math.min(1, fraction))
-        return string.format("%.6f,%.6f,%.6f,%.6f",
-            a.x + fraction * dx, a.y + fraction * dy, dx, dy)
-    """
+    command = f"return {_road_projection_lua(px, py, pz)}"
     response = beamng.control.queue_lua_command(command, response=True)
-    lane = _road_lane_from_response(
-        response, heading_hint=heading_hint, vehicle_width=vehicle_width,
+    return _checked_road_lane(
+        response, px=px, py=py, heading_hint=heading_hint, vehicle_width=vehicle_width,
     )
-    if lane is None or hypot(lane.x - px, lane.y - py) > ROAD_TOTAL_WIDTH / 2 + ROAD_PROJECTION_TOLERANCE:
-        return None
-    return lane
+
+
+def _road_lanes_query(
+    beamng, pursuer_state: dict, lead_state: dict, *,
+    pursuer_heading_hint: float, lead_heading_hint: float, vehicle_width: float,
+) -> tuple[RecoveryLane | None, RecoveryLane | None]:
+    """Query both Pursuer and Lead nearest-road references in a single BeamNG Lua call."""
+    px, py, pz = (float(value) for value in pursuer_state["pos"][:3])
+    lx, ly, lz = (float(value) for value in lead_state["pos"][:3])
+    command = (
+        f"return {_road_projection_lua(px, py, pz)} "
+        f".. '|' .. {_road_projection_lua(lx, ly, lz)}"
+    )
+    response = beamng.control.queue_lua_command(command, response=True)
+    if not isinstance(response, str) or "|" not in response:
+        p_lane = _checked_road_lane(
+            response, px=px, py=py, heading_hint=pursuer_heading_hint, vehicle_width=vehicle_width,
+        )
+        return p_lane, None
+    pursuer_raw, lead_raw = response.split("|", 1)
+    return (
+        _checked_road_lane(
+            pursuer_raw, px=px, py=py, heading_hint=pursuer_heading_hint, vehicle_width=vehicle_width,
+        ),
+        _checked_road_lane(
+            lead_raw, px=lx, py=ly, heading_hint=lead_heading_hint, vehicle_width=vehicle_width,
+        ),
+    )
 
 
 def _lineup_road_guard(
@@ -131,10 +194,13 @@ def _lineup_road_guard(
         config.max_steering * 15.0 / max(pursuer.forward_speed, 15.0),
     )
     steering = clamp(-config.steer_gain * angle, -max_guard_steering, max_guard_steering)
+    # Apply lighter braking when only future path samples touch the edge from inside the road.
+    urgent = abs(offset) > lane.half_width or abs(projected_offset) > lane.half_width
+    guard_brake = config.recover_brake if urgent else min(config.recover_brake, 0.12)
     return Command(
         steering=steering,
         throttle=0.0,
-        brake=max(command.brake, config.recover_brake),
+        brake=max(command.brake, guard_brake),
     ), True
 
 
@@ -220,10 +286,14 @@ def run_pit_trial(
     overrides.update(config_overrides)
     lead_size, pursuer_size = vehicle_size(lead), vehicle_size(pursuer)
     config = PitConfig.for_vehicles(*lead_size, *pursuer_size, **overrides)
+    side_label = (
+        f"auto (initial {'right' if config.side > 0 else 'left'})"
+        if config.side_mode == "auto" else ('right' if config.side > 0 else 'left')
+    )
     print(f"  Lead {getattr(lead, 'model', '?')} {lead_size[0]:.2f}x{lead_size[1]:.2f} m, "
           f"Pursuer {getattr(pursuer, 'model', '?')} {pursuer_size[0]:.2f}x{pursuer_size[1]:.2f} m; "
           f"line-up {config.lineup_behind:.2f} m behind, {config.lineup_lateral:.2f} m to the "
-          f"{'right' if config.side > 0 else 'left'}", flush=True)
+          f"{side_label}", flush=True)
     pursuer_model = getattr(pursuer, "model", None)
     mpc_vehicle_model = "etk800" if pursuer_model == "etk800" else None
     machine = PitStateMachine(
@@ -338,12 +408,15 @@ def run_pit_trial(
         pursuer_yaw = YawRateEstimator()
         pursuer_yaw.update(VehicleState.from_beamng(pursuer.state))
         road_lane = recovery_lane
+        lead_road_lane = recovery_lane
         last_road_query = float("-inf")
         last_good_road_time = None
+        last_good_lead_road_time = None
         road_reference_warning = False
         road_reference_reported = recovery_lane is not None
         lineup_active = False
         lineup_phase = None
+        reported_side = machine.active_side
         chase_speed_limit = None
         printed = 0
         last_mpc_log_signature = None
@@ -375,12 +448,16 @@ def run_pit_trial(
                     else pursuer_state.heading if machine.state is State.RECOVER
                     else lead_state.heading
                 )
-                queried_lane = _road_lane_query(
-                    beamng, pursuer.state,
-                    heading_hint=heading_hint,
+                queried_lane, queried_lead_lane = _road_lanes_query(
+                    beamng, pursuer.state, lead.state,
+                    pursuer_heading_hint=heading_hint,
+                    lead_heading_hint=lead_state.heading,
                     vehicle_width=pursuer_size[1],
                 )
                 last_road_query = pursuer_state.time
+                if queried_lead_lane is not None:
+                    lead_road_lane = queried_lead_lane
+                    last_good_lead_road_time = pursuer_state.time
                 if queried_lane is not None:
                     road_lane = queried_lane
                     last_good_road_time = pursuer_state.time
@@ -407,6 +484,9 @@ def run_pit_trial(
             if (road_lane is not None and last_good_road_time is not None
                     and pursuer_state.time - last_good_road_time > 1.0):
                 road_lane = None
+            if (lead_road_lane is not None and last_good_lead_road_time is not None
+                    and pursuer_state.time - last_good_lead_road_time > 1.0):
+                lead_road_lane = None
             yaw_rate = pursuer_yaw.update(pursuer_state)
             lineup_lateral_speed_limit = None
             if (lineup_planner is not None
@@ -420,8 +500,17 @@ def run_pit_trial(
                 )
             cmd = machine.update(
                 pursuer_state, lead_state, road_lane=road_lane,
+                lead_road_lane=lead_road_lane,
                 lineup_lateral_speed_limit=lineup_lateral_speed_limit,
             )
+            if machine.active_side != reported_side:
+                reported_side = machine.active_side
+                flank = "right" if reported_side > 0 else "left"
+                print(
+                    f"  t={pursuer_state.time - start:6.2f}s PIT side -> {flank} "
+                    f"({machine.side_decision_reason})",
+                    flush=True,
+                )
             if machine.state is State.LINE_UP:
                 phase = machine.lineup_phase
                 if phase != lineup_phase:
