@@ -721,7 +721,7 @@ class PitStateMachine:
                 pursuer, lead, now, lineup_lateral_speed_limit,
             )
             if self.state is State.RECOVER:
-                in_state = 0.0
+                pass
             elif stabilization_command is not None:
                 slip_or_yaw = self.lineup_loss_of_control_warnings()
                 if slip_or_yaw:
@@ -867,9 +867,6 @@ class PitStateMachine:
                 return Command(steering, throttle, 0.0)
 
         if self.state is State.RECOVER:
-            in_state = 0.0
-
-        if self.state is State.RECOVER:
             reference = self._road_lane.heading if self._road_lane is not None else self._road_heading
             heading_error = wrap_angle(pursuer.heading - reference)
             stable = (abs(pursuer_yaw) <= c.stable_yaw_rate
@@ -905,6 +902,19 @@ class PitStateMachine:
 
         # State.STOP
         parked = pursuer.speed < c.stop_speed
+        # If sliding sideways with zero forward speed, apply full brake but no parking brake
+        lateral_speed = -pursuer.vx * math.sin(pursuer.heading) + pursuer.vy * math.cos(pursuer.heading)
+        sliding_sideways = abs(pursuer.forward_speed) < 1e-3 and abs(lateral_speed) > 1e-3
+        if sliding_sideways:
+            return Command(
+                heading_hold_steering(
+                    wrap_angle(pursuer.heading - (self._road_lane.heading if self._road_lane is not None else self._road_heading)),
+                    pursuer_yaw, c
+                ),
+                0.0,
+                1.0,
+                0.0,
+            )
         return Command(
             0.0 if parked else heading_hold_steering(
                 wrap_angle(pursuer.heading - (self._road_lane.heading if self._road_lane is not None else self._road_heading)),
