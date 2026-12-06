@@ -18,8 +18,12 @@ class ConfigFileTest(unittest.TestCase):
         loaded = PitConfig(**load_pit_overrides("default"))
         default = PitConfig()
         for f in fields(PitConfig):
-            self.assertAlmostEqual(getattr(loaded, f.name), getattr(default, f.name),
-                                   msg=f.name)
+            loaded_value = getattr(loaded, f.name)
+            default_value = getattr(default, f.name)
+            if isinstance(default_value, str):
+                self.assertEqual(loaded_value, default_value, msg=f.name)
+            else:
+                self.assertAlmostEqual(loaded_value, default_value, msg=f.name)
 
     def test_angles_are_degrees_in_file(self):
         self.assertAlmostEqual(load_pit_overrides("default")["pit_max_yaw_rate"],
@@ -49,6 +53,14 @@ class ConfigFileTest(unittest.TestCase):
         self.assertEqual(config.side, 1)
         self.assertEqual(config.chase_speed_margin, 2.0)
         self.assertEqual(config.max_closing_speed, 2.0)
+
+    def test_auto_side_variant_enables_dynamic_side_selection(self):
+        overrides = load_pit_overrides("auto_side")
+        config = PitConfig.for_vehicles(4.3, 1.8, 5.3, 2.0, **overrides)
+
+        self.assertEqual(config.side_mode, "auto")
+        self.assertEqual(config.chase_distance, 20.0)
+        self.assertEqual(config.side, -1)
 
     def test_every_config_file_loads(self):
         for path in CONFIG_DIR.glob("*.yaml"):

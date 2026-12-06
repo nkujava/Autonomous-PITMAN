@@ -104,3 +104,13 @@ lead_stopped_hold: 0.5      # s Lead must stay stopped
 
 # --- STOP -------------------------------------------------------------------
 stop_speed: 0.5             # m/s
+
+# --- Dynamic road-aware side selection --------------------------------------
+side_mode: fixed            # "fixed" uses `side`; "auto" picks open side of road
+side_decision_window: 1.5   # s rolling window for Lead offset & weave detection
+side_center_deadband: 0.4   # m around centerline before Lead counts as left/right
+side_weave_threshold: 0.8   # m excursion in window to classify Lead as weaving
+side_weave_wait_timeout: 2.5 # s max patience in staging before committing on weave
+side_commit_hold: 3.0       # s minimum hold once a side is committed
+side_switch_hysteresis: 0.75 # m extra clearance required to switch committed side
+side_blocked_hold: 0.6      # s out-of-corridor hold before switching a blocked side

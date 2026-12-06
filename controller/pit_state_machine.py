@@ -221,6 +221,16 @@ class PitConfig:
     max_throttle: float = 1.0
     max_brake: float = 0.6
 
+    # Dynamic road-aware side selection ("fixed" uses `side`; "auto" picks the open side).
+    side_mode: str = "fixed"
+    side_decision_window: float = 1.5     # s window for Lead road-offset & weave detection
+    side_center_deadband: float = 0.4     # m around centerline before Lead counts as left/right
+    side_weave_threshold: float = 0.8     # m excursion in window to classify Lead as weaving
+    side_weave_wait_timeout: float = 2.5  # s max patience in staging before committing during weave
+    side_commit_hold: float = 3.0         # s minimum commitment after locking a side
+    side_switch_hysteresis: float = 0.75  # m extra clearance required to switch committed side
+    side_blocked_hold: float = 0.6        # s out-of-corridor hold before switching a blocked side
+
     @classmethod
     def for_vehicles(
         cls, lead_length: float, lead_width: float,
@@ -306,6 +316,19 @@ class PitStateMachine:
         self.config = config or PitConfig()
         if self.config.side not in (-1, 1):
             raise ValueError("PitConfig.side must be +1 (right) or -1 (left).")
+        if self.config.side_mode not in ("fixed", "auto"):
+            raise ValueError("PitConfig.side_mode must be 'fixed' or 'auto'.")
+        for name in (
+            "side_decision_window", "side_weave_threshold",
+            "side_weave_wait_timeout", "side_commit_hold", "side_blocked_hold",
+        ):
+            value = getattr(self.config, name)
+            if not math.isfinite(value) or value <= 0.0:
+                raise ValueError(f"{name} must be positive and finite.")
+        for name in ("side_center_deadband", "side_switch_hysteresis"):
+            value = getattr(self.config, name)
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError(f"{name} must be finite and non-negative.")
         if (not math.isfinite(self.config.lineup_stabilization_hard_lateral_speed)
                 or self.config.lineup_stabilization_hard_lateral_speed <= 0.0):
             raise ValueError("lineup_stabilization_hard_lateral_speed must be positive and finite.")
@@ -345,6 +368,14 @@ class PitStateMachine:
         self._timer_start = None      # start of the current hold/contact timer
         self._road_heading = None     # nearest road tangent, or Lead heading when unavailable
         self._road_lane: RecoveryLane | None = recovery_lane
+        self._lead_road_lane: RecoveryLane | None = recovery_lane
+        self._active_side: int = self.config.side
+        self._side_history: list[tuple[float, float]] = []
+        self._side_commit_until: float | None = None
+        self._weave_wait_since: float | None = None
+        self._side_blocked_since: float | None = None
+        self._lead_weaving: bool = False
+        self._side_decision_reason: str = "fixed config"
         self._lead_stopped_since = None   # time Lead's speed last dropped to ~0
         self.last_collision_time = None   # last time the two cars' footprints overlapped
         self._lead_slow = False           # RECOVER: Lead below the slow-speed threshold
@@ -369,6 +400,21 @@ class PitStateMachine:
         return self.state is State.STOP
 
     @property
+    def active_side(self) -> int:
+        """Selected PIT side (+1 right of Lead, -1 left of Lead)."""
+        return self._active_side
+
+    @property
+    def lead_weaving(self) -> bool:
+        """Whether Lead is actively weaving across the center of the road."""
+        return self._lead_weaving
+
+    @property
+    def side_decision_reason(self) -> str:
+        """Human-readable summary of the latest side selection."""
+        return self._side_decision_reason
+
+    @property
     def recovery_fallback_reason(self) -> str | None:
         """Return the selected recovery controller's latest fallback reason."""
         reason = getattr(self._recovery, "last_fallback_reason", None)
@@ -385,7 +431,7 @@ class PitStateMachine:
         """Return the moving world-space point used as the line-up target."""
         c = self.config
         longitudinal = -c.lineup_behind
-        lateral = c.side * c.lineup_lateral
+        lateral = self._active_side * c.lineup_lateral
         return (
             lead.x + lead.hx * longitudinal + lead.hy * lateral,
             lead.y + lead.hy * longitudinal - lead.hx * lateral,
@@ -395,7 +441,7 @@ class PitStateMachine:
         """Return a point behind the Lead's footprint, offset to the selected side."""
         c = self.config
         longitudinal = -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance
-        lateral = c.side * c.lineup_lateral
+        lateral = self._active_side * c.lineup_lateral
         return (
             lead.x + lead.hx * longitudinal + lead.hy * lateral,
             lead.y + lead.hy * longitudinal - lead.hx * lateral,
@@ -420,12 +466,23 @@ class PitStateMachine:
             # Once the staging phase is complete, MPC owns the final approach:
             # accelerate/brake and align both to this exact moving goal.
             planner_longitudinal = target_longitudinal
-        lateral = self.config.side * self.config.lineup_lateral
-        lead_x = lead.x + lead.vx * self.config.lineup_target_prediction_time
-        lead_y = lead.y + lead.vy * self.config.lineup_target_prediction_time
+        lateral = self._active_side * self.config.lineup_lateral
+        t_pred = self.config.lineup_target_prediction_time
+        if self._lead_weaving and self._lead_road_lane is not None:
+            # Project along the road tangent during active weaves so Lead swerves
+            # do not whip the MPC preview target laterally across the highway.
+            rhx = math.cos(self._lead_road_lane.heading)
+            rhy = math.sin(self._lead_road_lane.heading)
+            lead_x = lead.x + rhx * lead.forward_speed * t_pred
+            lead_y = lead.y + rhy * lead.forward_speed * t_pred
+            hx, hy = rhx, rhy
+        else:
+            lead_x = lead.x + lead.vx * t_pred
+            lead_y = lead.y + lead.vy * t_pred
+            hx, hy = lead.hx, lead.hy
         return (
-            lead_x + lead.hx * planner_longitudinal + lead.hy * lateral,
-            lead_y + lead.hy * planner_longitudinal - lead.hx * lateral,
+            lead_x + hx * planner_longitudinal + hy * lateral,
+            lead_y + hy * planner_longitudinal - hx * lateral,
         )
 
     def lineup_lookahead(self, pursuer: VehicleState) -> float:
@@ -462,8 +519,8 @@ class PitStateMachine:
             stage_longitudinal - c.longitudinal_tolerance
             <= longitudinal
             <= -c.lineup_behind + c.longitudinal_tolerance
-            and abs(lateral - c.side * c.lineup_lateral) <= c.lateral_tolerance
-            and c.side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
+            and abs(lateral - self._active_side * c.lineup_lateral) <= c.lateral_tolerance
+            and self._active_side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
         )
 
     def lineup_target_speed(self, pursuer: VehicleState, lead: VehicleState) -> float:
@@ -511,8 +568,180 @@ class PitStateMachine:
         self._lineup_stabilization_recovered_since = None
         self._lineup_staging = target is State.LINE_UP
         self._stability.reset_rates()
+        if target is State.LINE_UP:
+            self._side_commit_until = None
+            self._weave_wait_since = None
+            self._side_blocked_since = None
         if target is State.RECOVER:
             self._recovery.reset()
+
+    def _side_clearance_margin(self, offset: float, half_width: float, side: int) -> float:
+        """Signed clearance inside road edges when lining up on ``side``."""
+        return half_width - abs(offset - side * self.config.lineup_lateral)
+
+    def _weave_holding_staging(self, now: float) -> bool:
+        if self.config.side_mode != "auto" or self._side_commit_until is not None:
+            return False
+        if self._lead_weaving:
+            return (
+                self._weave_wait_since is None
+                or (now - self._weave_wait_since) < self.config.side_weave_wait_timeout
+            )
+        if not self._side_history:
+            return False
+        min_span = min(0.5, 0.5 * self.config.side_decision_window)
+        return (self._side_history[-1][0] - self._side_history[0][0]) < min_span
+
+    def _commit_side(
+        self, new_side: int, now: float, reason: str, *, longitudinal: float,
+    ) -> None:
+        c = self.config
+        previous = self._active_side
+        self._active_side = new_side
+        self._side_commit_until = now + c.side_commit_hold
+        self._side_blocked_since = None
+        self._side_decision_reason = reason
+        if new_side == previous:
+            return
+        if (self.state is State.LINE_UP and not self._lineup_staging
+                and longitudinal > -c.lineup_behind - c.contact_longitudinal - 0.5 * c.lineup_staging_clearance):
+            # Drop back behind Lead's rear bumper before crossing to the opposite flank.
+            self._lineup_staging = True
+            self._timer_start = None
+        if self.state is State.LINE_UP:
+            label = "right" if new_side > 0 else "left"
+            self.transitions.append(Transition(
+                now, State.LINE_UP, State.LINE_UP, f"committed {label} flank ({reason})",
+            ))
+
+    def _update_side_selection(
+        self, pursuer: VehicleState, lead: VehicleState, now: float,
+        lead_road_lane: RecoveryLane | None, longitudinal: float,
+    ) -> None:
+        c = self.config
+        if c.side_mode != "auto" or lead_road_lane is None:
+            return
+        if self.state not in (State.CHASE, State.LINE_UP):
+            self._lead_weaving = False
+            return
+
+        lead_offset = lead_road_lane.cross_track_error(lead.x, lead.y)
+        self._side_history.append((now, lead_offset))
+        cutoff = now - c.side_decision_window
+        self._side_history = [sample for sample in self._side_history if sample[0] >= cutoff]
+
+        offsets = [offset for _, offset in self._side_history]
+        mean_offset = sum(offsets) / len(offsets)
+        min_offset, max_offset = min(offsets), max(offsets)
+        excursion = max_offset - min_offset
+        recent_start = next(
+            (sample for sample in reversed(self._side_history[:-1]) if (now - sample[0]) >= 0.15),
+            self._side_history[0],
+        )
+        dt_recent = now - recent_start[0]
+        lateral_rate = (lead_offset - recent_start[1]) / dt_recent if dt_recent >= 0.1 else 0.0
+        crossed_center = (
+            min_offset <= -0.5 * c.side_center_deadband
+            and max_offset >= 0.5 * c.side_center_deadband
+        )
+        self._lead_weaving = (
+            excursion >= c.side_weave_threshold
+            and (crossed_center or abs(mean_offset) <= c.side_center_deadband or abs(lateral_rate) >= 0.6)
+        )
+
+        margin_right = self._side_clearance_margin(mean_offset, lead_road_lane.half_width, 1)
+        margin_left = self._side_clearance_margin(mean_offset, lead_road_lane.half_width, -1)
+        if abs(margin_right - margin_left) <= 1e-6:
+            preferred = self._active_side
+        else:
+            preferred = 1 if margin_right > margin_left else -1
+        opposite = -self._active_side
+        margin_cur = margin_right if self._active_side == 1 else margin_left
+        margin_opp = margin_left if self._active_side == 1 else margin_right
+
+        if self.state is State.CHASE:
+            if not self._lead_weaving:
+                if abs(mean_offset) > c.side_center_deadband or margin_opp >= margin_cur + 0.25:
+                    self._active_side = preferred
+                    self._side_decision_reason = (
+                        f"lead {'left' if mean_offset > 0 else 'right'} of road ({mean_offset:+.2f} m)"
+                    )
+            elif margin_cur < 0.0 and margin_opp >= margin_cur + c.side_switch_hysteresis:
+                self._active_side = opposite
+                self._side_decision_reason = f"avoiding blocked flank during weave ({mean_offset:+.2f} m)"
+            return
+
+        # State.LINE_UP
+        live_cur_blocked = (
+            self._side_clearance_margin(lead_offset, lead_road_lane.half_width, self._active_side) < 0.0
+            and margin_opp > margin_cur + 0.25
+        )
+        if live_cur_blocked:
+            if self._side_blocked_since is None:
+                self._side_blocked_since = now
+        else:
+            self._side_blocked_since = None
+
+        if self._lineup_staging and self._side_commit_until is None:
+            history_span = self._side_history[-1][0] - self._side_history[0][0]
+            min_span = min(0.5, 0.5 * c.side_decision_window)
+            if history_span < min_span:
+                self._side_decision_reason = "observing lead road position in staging"
+                return
+            if self._lead_weaving:
+                if self._weave_wait_since is None:
+                    self._weave_wait_since = now
+                settled = (
+                    abs(mean_offset) > c.side_center_deadband
+                    and abs(lateral_rate) < 0.5
+                    and (now - self._weave_wait_since) >= 0.5
+                )
+                if settled or (now - self._weave_wait_since) >= c.side_weave_wait_timeout:
+                    reason = (
+                        f"lead settled ({mean_offset:+.2f} m)" if settled
+                        else f"weave window elapsed ({mean_offset:+.2f} m, exc={excursion:.2f} m)"
+                    )
+                    self._weave_wait_since = None
+                    self._commit_side(preferred, now, reason, longitudinal=longitudinal)
+                else:
+                    self._side_decision_reason = (
+                        f"waiting in staging during weave (exc={excursion:.2f} m)"
+                    )
+                return
+
+            self._weave_wait_since = None
+            reason = (
+                f"lead {'left' if mean_offset > 0 else 'right'} of road ({mean_offset:+.2f} m)"
+                if abs(mean_offset) > c.side_center_deadband
+                else f"centered lead, best margin ({mean_offset:+.2f} m)"
+            )
+            chosen = (
+                preferred if (abs(mean_offset) > c.side_center_deadband
+                              or margin_opp >= margin_cur + c.side_switch_hysteresis)
+                else self._active_side
+            )
+            self._commit_side(chosen, now, reason, longitudinal=longitudinal)
+            return
+
+        if (self._side_blocked_since is not None
+                and (now - self._side_blocked_since) >= c.side_blocked_hold):
+            self._commit_side(
+                opposite, now,
+                f"flank blocked near road edge ({lead_offset:+.2f} m)",
+                longitudinal=longitudinal,
+            )
+            return
+
+        if ((self._side_commit_until is None or now >= self._side_commit_until)
+                and not self._lead_weaving
+                and abs(mean_offset) > c.side_center_deadband
+                and preferred != self._active_side
+                and margin_opp >= margin_cur + c.side_switch_hysteresis):
+            self._commit_side(
+                preferred, now,
+                f"lead moved {'left' if mean_offset > 0 else 'right'} ({mean_offset:+.2f} m)",
+                longitudinal=longitudinal,
+            )
 
     def _lineup_stabilization_command(
         self, pursuer: VehicleState, lateral_speed: float,
@@ -662,6 +891,7 @@ class PitStateMachine:
     def update(
         self, pursuer: VehicleState, lead: VehicleState, *,
         road_lane: RecoveryLane | None = None,
+        lead_road_lane: RecoveryLane | None = None,
         lineup_lateral_speed_limit: float | None = None,
     ) -> Command:
         c = self.config
@@ -670,6 +900,9 @@ class PitStateMachine:
         if road_lane is not None:
             self._road_lane = road_lane
             self._road_heading = road_lane.heading
+        active_lead_lane = lead_road_lane if lead_road_lane is not None else road_lane
+        if active_lead_lane is not None:
+            self._lead_road_lane = active_lead_lane
         if self._entered is None:
             self._entered = now
         pursuer_yaw = self._pursuer_yaw.update(pursuer)
@@ -681,6 +914,11 @@ class PitStateMachine:
         longitudinal, lateral = self.lead_frame(pursuer, lead)
         in_state = now - self._entered
         self._track_lead_stopped(lead, now)
+        self._update_side_selection(
+            pursuer, lead, now,
+            active_lead_lane if active_lead_lane is not None else self._lead_road_lane,
+            longitudinal,
+        )
         if self.in_contact(longitudinal, lateral):
             self.last_collision_time = now
         if self.state in (State.CHASE, State.LINE_UP) and self.lead_pitted(now):
@@ -726,7 +964,8 @@ class PitStateMachine:
                     return stabilization_command
 
         if self.state is State.LINE_UP:
-            if self._lineup_staging and self._lineup_stage_reached(longitudinal, lateral):
+            if (self._lineup_staging and not self._weave_holding_staging(now)
+                    and self._lineup_stage_reached(longitudinal, lateral)):
                 self._lineup_staging = False
             goal_x, goal_y = self.lineup_goal(lead)
             distance = math.hypot(pursuer.x - goal_x, pursuer.y - goal_y)
@@ -782,9 +1021,9 @@ class PitStateMachine:
                     )
                     and abs(longitudinal + c.lineup_behind)
                     <= c.pit_entry_longitudinal_tolerance
-                    and abs(lateral - c.side * c.lineup_lateral)
+                    and abs(lateral - self._active_side * c.lineup_lateral)
                     <= c.pit_entry_lateral_tolerance
-                    and c.side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
+                    and self._active_side * lateral >= c.contact_lateral + c.pit_entry_lateral_clearance
                     and not self.in_contact(longitudinal, lateral)
                     and abs(wrap_angle(pursuer.heading - lead.heading)) <= c.heading_tolerance
                     and road_corridor_safe
@@ -807,7 +1046,7 @@ class PitStateMachine:
                             pursuer.forward_speed, target_speed,
                         )
                     steering = self._track_offset_line(
-                        pursuer, lead, c.side * c.lineup_lateral,
+                        pursuer, lead, self._active_side * c.lineup_lateral,
                         self.lineup_lookahead(pursuer), c.max_steering,
                         max_longitudinal=(
                             -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance
@@ -841,7 +1080,7 @@ class PitStateMachine:
                 throttle = min(c.pit_max_throttle,
                                c.pit_throttle_start + c.pit_throttle_ramp * in_state)
                 steering = self._track_offset_line(
-                    pursuer, lead, c.side * c.pit_lateral, c.pit_lookahead, c.pit_max_steering
+                    pursuer, lead, self._active_side * c.pit_lateral, c.pit_lookahead, c.pit_max_steering
                 )
                 return Command(steering, throttle, 0.0)
 
@@ -864,7 +1103,7 @@ class PitStateMachine:
                 self._go(State.LINE_UP, now, "stable; Lead still driving")
                 # Coast for this tick; LINE_UP speed control starts next update.
                 return Command(self._track_offset_line(
-                    pursuer, lead, c.side * c.lineup_lateral,
+                    pursuer, lead, self._active_side * c.lineup_lateral,
                     self.lineup_lookahead(pursuer), c.max_steering,
                     max_longitudinal=(
                         -c.lineup_behind - c.contact_longitudinal - c.lineup_staging_clearance

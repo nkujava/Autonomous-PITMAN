@@ -9,7 +9,7 @@ level: johnson_valley
 prefab: jv_hw_2.prefab.json
 player_vehicle: pursue
 script: pit_90mph.py
-pit_config: left_side
+pit_config: auto_side
 recovery_controller: mpc
 manual: y
 manual_vehicle: lead

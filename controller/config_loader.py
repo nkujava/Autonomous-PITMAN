@@ -19,6 +19,7 @@ ANGLE_FIELDS = frozenset({
     "stable_yaw_rate", "stable_heading_error", "spin_heading",
     "recover_throttle_yaw_rate",
 })
+STRING_FIELDS = frozenset({"side_mode"})
 
 
 def resolve_config_path(name_or_path: str | Path) -> Path:
@@ -45,6 +46,11 @@ def load_pit_overrides(name_or_path: str | Path) -> dict:
         raise ValueError(f"{path.name}: unknown PitConfig field(s): {', '.join(unknown)}")
     overrides = {}
     for key, value in data.items():
+        if key in STRING_FIELDS:
+            if not isinstance(value, str):
+                raise ValueError(f"{path.name}: {key} must be a string, got {value!r}.")
+            overrides[key] = value
+            continue
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{path.name}: {key} must be a number, got {value!r}.")
         overrides[key] = math.radians(value) if key in ANGLE_FIELDS else value
