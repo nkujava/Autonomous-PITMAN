@@ -8,7 +8,7 @@ Same map, spawn points and route as [`jv_hw_1`](../jv_hw_1/README.md), with diff
 | `lead` | Ibishu Covet DXi auto (`covet/DXi_A`) | FWD, 1046 kg, 0–60 mph 11.1 s, 114 mph |
 
 ```powershell
-py -V:3.12 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
+py -3.12 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
 ```
 
 With `manual: n`, lead's AI drives the same route as `jv_hw_1`: up to 60 mph in `limit` mode, in lane. `manual: y` and **R** work as in `jv_hw_1`.
