@@ -8,10 +8,13 @@ from __future__ import annotations
 
 from math import atan2, cos, degrees, dist, hypot, isfinite, pi, sin
 from time import monotonic, sleep
-from typing import TYPE_CHECKING, Callable, Sequence
+from typing import TYPE_CHECKING, Callable, Optional, Sequence
 
 from .control import Command, clamp, wrap_angle
 from .config_loader import load_pit_overrides, resolve_config_path
+from .metrics import (
+    MetricsCollector, PitMetrics, TrialMetrics, compute_trial_summary, create_trial_collector, ConsoleSink
+)
 from .pit_state_machine import PitConfig, PitStateMachine, State, VehicleState, YawRateEstimator
 from .recovery import DEFAULT_RECOVERY_CONTROLLER, RecoveryLane
 
@@ -192,6 +195,7 @@ def run_pit_trial(
     realtime: bool = False,
     abort: Callable[[], bool] | None = None,
     trial_sample: Callable[..., None] | None = None,
+    metrics_collector: Optional[MetricsCollector] = None,
     **config_overrides,
 ) -> PitStateMachine:
     """Step the simulator until the machine reaches STOP and parks, or ``timeout`` s.
@@ -232,6 +236,13 @@ def run_pit_trial(
         vehicle_model=mpc_vehicle_model,
     )
     print(f"  Recovery controller: {recovery_controller}", flush=True)
+
+    # Initialize metrics collector if provided
+    trial_id = f"trial_{int(monotonic())}"
+    if metrics_collector is None:
+        metrics_collector = MetricsCollector([ConsoleSink()])
+    trial = metrics_collector.start_trial(trial_id)
+
     lineup_mpc = None
     lineup_planner = None
     if recovery_controller == "mpc":
@@ -355,6 +366,12 @@ def run_pit_trial(
         next_tick_time = monotonic()
         print(f"  t=  0.00s start in {machine.state.value}", flush=True)
 
+        # Initialize metrics collector if provided
+        trial_id = f"trial_{int(monotonic())}"
+        if metrics_collector is None:
+            metrics_collector = MetricsCollector([ConsoleSink()])
+        trial = metrics_collector.start_trial(trial_id)
+
         tick = 0
         while pursuer.state["time"] - start < timeout:
             tick += 1
@@ -377,8 +394,7 @@ def run_pit_trial(
                 )
                 queried_lane = _road_lane_query(
                     beamng, pursuer.state,
-                    heading_hint=heading_hint,
-                    vehicle_width=pursuer_size[1],
+                    heading_hint=heading_hint, vehicle_width=pursuer_size[1],
                 )
                 last_road_query = pursuer_state.time
                 if queried_lane is not None:
@@ -422,6 +438,20 @@ def run_pit_trial(
                 pursuer_state, lead_state, road_lane=road_lane,
                 lineup_lateral_speed_limit=lineup_lateral_speed_limit,
             )
+
+            # Record metrics
+            trial.add_sample("pursuer_speed_m_s", pursuer_state.forward_speed, "m/s")
+            trial.add_sample("lead_speed_m_s", lead_state.forward_speed, "m/s")
+            trial.add_sample("pursuer_yaw_rate_deg_s", yaw_rate * 180 / pi, "deg/s")
+            trial.add_sample("pursuer_sideslip_deg", pursuer_state.sideslip() * 180 / pi, "deg")
+            trial.add_sample("steering_cmd", cmd.steering, "norm")
+            trial.add_sample("throttle_cmd", cmd.throttle, "norm")
+            trial.add_sample("brake_cmd", cmd.brake, "norm")
+            if road_lane is not None:
+                ct = road_lane.cross_track_error(pursuer_state.x, pursuer_state.y)
+                trial.add_sample("cross_track_error_m", ct, "m")
+                trial.add_sample("heading_error_deg", wrap_angle(pursuer_state.heading - road_lane.heading) * 180 / pi, "deg")
+
             if machine.state is State.LINE_UP:
                 phase = machine.lineup_phase
                 if phase != lineup_phase:
@@ -439,7 +469,6 @@ def run_pit_trial(
             road_reference_missing = machine.state is State.RECOVER and road_lane is None
             if road_reference_missing:
                 cmd = Command(steering=0.0, throttle=0.0, brake=1.0)
-                machine._recovery.reset()
             mpc_mode = None
             mpc_fallback = None
             mpc_fallback_route = None
@@ -507,26 +536,10 @@ def run_pit_trial(
                     if not road_reference_missing and mpc_fallback is not None:
                         if "low-speed recovery throttle" in mpc_fallback:
                             mpc_fallback_route = "bounded low-speed recovery control"
+                        elif "coasting below MPC minimum speed" in mpc_fallback:
+                            mpc_fallback_route = "MPC coast below minimum speed"
                         else:
                             mpc_fallback_route = "MPC safe braking/neutral-steering command"
-            road_edge_guard = False
-            road_edge_limit = None
-            if (machine.state is State.LINE_UP and road_lane is not None
-                    and (
-                        recovery_lane is not None
-                        or (
-                            last_good_road_time is not None
-                            and pursuer_state.time - last_good_road_time <= 1.0
-                        )
-                    )):
-                road_edge_limit = road_lane.half_width
-                cmd, road_edge_guard = _lineup_road_guard(
-                    pursuer_state, cmd, road_lane, config, lineup_path, yaw_rate=yaw_rate,
-                )
-                if road_edge_guard:
-                    mpc_fallback_route = "road-corridor guard"
-            if lineup_mpc is not None and lineup_active and (road_edge_guard or not lineup_mpc_used):
-                lineup_mpc.reset(previous_steering=cmd.steering)
             if mpc_mode is None:
                 if last_mpc_log_signature is not None:
                     print(
@@ -594,88 +607,15 @@ def run_pit_trial(
                 pursuer.control(steering=cmd.steering, throttle=cmd.throttle,
                                 brake=cmd.brake, parkingbrake=cmd.parkingbrake)
             new_transitions = machine.transitions[printed:]
-            if trial_sample is not None:
-                relative_longitudinal, relative_lateral = machine.lead_frame(pursuer_state, lead_state)
-                pit_entry = any(
-                    transition.source is State.LINE_UP and transition.target is State.PIT
-                    for transition in new_transitions
-                )
-                sample_fields = {
-                    "lead_position": (
-                        lead_state.x, lead_state.y, float(lead.state["pos"][2]),
-                    ),
-                    "lead_vx_m_s": lead_state.vx,
-                    "lead_vy_m_s": lead_state.vy,
-                    "lead_heading_deg": degrees(lead_state.heading),
-                    "lead_forward_speed_m_s": lead_state.forward_speed,
-                    "relative_longitudinal_m": relative_longitudinal,
-                    "relative_lateral_m": relative_lateral,
-                    "lineup_phase": machine.lineup_phase if machine.state is State.LINE_UP else None,
-                    "pit_entry": pit_entry,
-                    "road_edge_guard": road_edge_guard,
-                    "road_edge_limit_m": road_edge_limit,
-                    "road_edge_margin_m": (
-                        road_lane.half_width
-                        - abs(road_lane.cross_track_error(pursuer_state.x, pursuer_state.y))
-                        if road_lane is not None else None
-                    ),
-                    "controller_mode": mpc_mode,
-                    "control_route": mpc_fallback_route,
-                    "fallback_reason": mpc_fallback,
-                }
-                if road_lane is not None:
-                    sample_fields.update(
-                        road_reference=("configured" if recovery_lane is not None else "nearest_road"),
-                        road_reference_age_s=(
-                            pursuer_state.time - last_good_road_time
-                            if last_good_road_time is not None else None
-                        ),
-                        road_x_m=road_lane.x,
-                        road_y_m=road_lane.y,
-                        road_heading_deg=degrees(road_lane.heading),
-                        road_half_width_m=road_lane.half_width,
-                        cross_track_m=road_lane.cross_track_error(pursuer_state.x, pursuer_state.y),
-                    )
-                if machine.state is State.RECOVER:
-                    if recovery_started is None:
-                        recovery_started = pursuer_state.time
-                    sample_fields.update(
-                        recovery_elapsed_s=pursuer_state.time - recovery_started,
-                        recovery_control=(
-                            "controlled braking" if road_reference_missing
-                            else mpc_fallback_route or recovery_controller
-                        ),
-                        fallback_reason=(
-                            mpc_fallback or ("Road reference unavailable" if road_reference_missing else None)
-                        ),
-                        road_reference=("unavailable" if road_lane is None else
-                                        "configured" if recovery_lane is not None else "nearest_road"),
-                        road_reference_age_s=(pursuer_state.time - last_good_road_time)
-                        if last_good_road_time is not None else None,
-                        yaw_stability_limit_deg_s=degrees(config.stable_yaw_rate),
-                        heading_stability_limit_deg=degrees(config.stable_heading_error),
-                        stability_hold_s=config.stable_hold_time,
-                        recovery_timeout_s=config.recover_timeout,
-                    )
-                    if road_lane is not None:
-                        sample_fields.update(
-                            road_x_m=road_lane.x, road_y_m=road_lane.y,
-                            road_heading_deg=degrees(road_lane.heading),
-                            road_half_width_m=road_lane.half_width,
-                            heading_error_deg=degrees(wrap_angle(pursuer_state.heading - road_lane.heading)),
-                            cross_track_m=road_lane.cross_track_error(pursuer_state.x, pursuer_state.y),
-                        )
-                else:
-                    recovery_started = None
-                trial_sample(
-                    pursuer_state, cmd, z=float(pursuer.state["pos"][2]),
-                    yaw_rate=yaw_rate, phase=machine.state.value,
-                    reason=new_transitions[-1].reason if new_transitions else "",
-                    **sample_fields,
-                )
             for t in new_transitions:
                 print(f"  t={t.time - start:6.2f}s {t.source.value} -> {t.target.value} "
                       f"({t.reason})", flush=True)
+                trial.add_event("state_transition",
+                    source=t.source.value, target=t.target.value, reason=t.reason,
+                    timestamp=t.time - start)
+                if t.source is State.LINE_UP and t.target == State.PIT:
+                    trial.add_event("pit_attempt", attempt=machine.pit_attempts,
+                        timestamp=t.time - start)
                 if t.source is State.LINE_UP and lineup_peak_speed > 0.0:
                     print(
                         f"  LINE_UP peaks: speed={lineup_peak_speed:.1f} m/s, "
@@ -692,14 +632,7 @@ def run_pit_trial(
             if machine.done and cmd.parkingbrake > 0.0:
                 break
             if realtime:
-                step_period = CONTROL_INTERVAL_STEPS / STEPS_PER_SECOND
-                now_wall = monotonic()
-                if next_tick_time < now_wall - step_period:
-                    next_tick_time = now_wall
-                next_tick_time += step_period
-                delay = next_tick_time - now_wall
-                if delay > 0.0:
-                    sleep(delay)
+                sleep(CONTROL_INTERVAL_STEPS / STEPS_PER_SECOND)
             else:
                 beamng.control.step(CONTROL_INTERVAL_STEPS)
             for vehicle in (lead, pursuer):
@@ -719,6 +652,11 @@ def run_pit_trial(
             )
         if not machine.done:
             print("  WARNING: timed out before reaching STOP.", flush=True)
+
+        # Compute and record trial summary
+        summary = compute_trial_summary(trial)
+        trial.summary = summary
+        metrics_collector.end_trial(summary)
     finally:
         if ai_active and not aborted:
             pursuer.ai.set_mode("disabled")

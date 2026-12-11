@@ -41,12 +41,18 @@ lineup_stabilization_timeout: 1.0 # s outside planner bound before RECOVER
 # --- LINE_UP: closing in ----------------------------------------------------
 lookahead: 8.0             # m pure-pursuit look-ahead
 lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
-max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
-gap_gain: 2.0              # (m/s) per m of longitudinal gap error
+lineup_controller: pure_pursuit  # "pure_pursuit" or "stanley"
+stanley_cross_track_gain: 1.0    # cross-track error gain for Stanley
+stanley_wheelbase: 2.8           # m, for curvature feedforward
 lineup_speed_deadband: 0.25 # m/s speed-control deadband during LINE_UP
 lineup_target_prediction_time: 0.75 # s predict moving Lead target for MPC path
 lineup_terminal_acceleration: 2.0 # m/s^2 near the final lineup point
 lineup_terminal_deceleration: 2.5 # m/s^2 near the final lineup point
+max_closing_speed: 8.0     # m/s max speed above/below Lead while closing
+gap_gain: 2.0              # (m/s) per m of longitudinal gap error
+lineup_staging_clearance: 2.0  # m behind the Lead's footprint before moving alongside
+pit_contact_grace_time: 0.6  # s to establish PIT contact before yaw-only aborts
+
 max_throttle: 1.0
 max_brake: 0.6
 speed_kp: 0.25
@@ -91,6 +97,10 @@ yaw_rate_gain: 0.4          # steering per rad/s yaw rate
 stable_yaw_rate: 8          # deg/s
 stable_heading_error: 10    # deg
 stable_hold_time: 0.5       # s
+recover_cross_track_gain: 0.5      # cross-track error gain for lane keeping
+recover_boundary_threshold: 0.7    # fraction of half_width where boundary gain activates
+recover_boundary_gain: 0.3         # additional gain when near lane boundary
+recover_wheelbase: 2.8             # m, for curvature feedforward
 recover_lead_slow_speed: 4.47    # m/s (10 mph): below this, never accelerate, brake and stay in RECOVER
 recover_lead_resume_speed: 5.36  # m/s (12 mph): Lead must pass this to leave RECOVER again
 recover_slow_brake: 0.6          # brake while Lead is slow
