@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autonomous-PITMAN: CS 580 Final Project</title>
+  <style>
+    :root {
+      --text: #1c1f24;
+      --muted: #5f6672;
+      --line: #e3e6ea;
+      --accent: #2f6feb;
+      --soft: #f6f7f9;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: #fff;
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 16.5px;
+      line-height: 1.65;
+    }
+    .page { max-width: 820px; margin: 0 auto; padding: 0 22px; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      padding: 20px 0 14px;
+    }
+    h1 {
+      font-size: 30px;
+      line-height: 1.2;
+      margin: 0 0 6px;
+      letter-spacing: -0.01em;
+    }
+    .subtitle { color: var(--muted); margin: 0; font-size: 15px; }
+    nav { margin-top: 18px; }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14.5px;
+      margin-right: 18px;
+      border-bottom: 1px solid transparent;
+      padding-bottom: 2px;
+    }
+    nav a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+    nav a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+    section { padding: 38px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 130px; }
+    h2 {
+      font-size: 22px;
+      margin: 0 0 12px;
+      letter-spacing: -0.01em;
+    }
+    h3 { font-size: 16.5px; margin: 26px 0 8px; }
+    p { margin: 0 0 14px; }
+    a { color: var(--accent); }
+
+    .ph {
+      background: var(--soft);
+      border: 1px dashed #cdd2d9;
+      border-radius: 4px;
+      padding: 1px 6px;
+      color: #444a53;
+      font-size: 0.94em;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0 20px;
+      font-size: 15px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { background: var(--soft); font-weight: 600; }
+    tbody tr:nth-child(even) { background: #fcfcfd; }
+    table caption {
+      caption-side: top;
+      text-align: left;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 0 0 7px;
+      font-weight: 600;
+    }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .matrix td, .matrix th { text-align: center; }
+    .matrix td:first-child, .matrix th:first-child { text-align: left; }
+    .matrix .yes { color: #2e7d32; font-weight: 600; }
+    .matrix .no { color: #c62828; }
+    .table-note { font-size: 13.5px; color: var(--muted); margin: -6px 0 14px; }
+
+    ul { margin: 10px 0 16px; padding-left: 22px; }
+    li { margin: 5px 0; }
+
+    figure {
+      margin: 18px 0;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--soft);
+      color: var(--muted);
+      text-align: center;
+      padding: 46px 16px;
+      font-size: 14px;
+    }
+    figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+    code {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 14px;
+    }
+
+    .refs { padding-left: 20px; }
+    .refs li { margin: 0 0 9px; }
+    .refs a { word-break: break-word; }
+
+    footer {
+      padding: 12px 0 18px;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .footer-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 24px;
+      justify-content: space-between;
+    }
+    .footer-grid > div { min-width: 120px; }
+    .footer-grid p { margin: 0; }
+    .footer-title { margin: 0 0 1px; color: var(--text); font-weight: 600; font-size: 13px; }
+    .footer-head {
+      margin: 0 0 1px;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .footer-grid ul { list-style: none; margin: 0; padding: 0; }
+    .footer-grid li { margin: 1px 0; }
+    .footer-bottom {
+      margin: 8px 0 0;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+    }
+
+    @media (max-width: 640px) {
+      h1 { font-size: 25px; }
+      nav a { display: inline-block; margin: 0 14px 6px 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="page">
+
+  <header>
+    <h1>Autonomous-PITMAN</h1>
+    <p class="subtitle">CS 580 Final Project</p>
+    <nav>
+      <a href="#overview">Overview</a>
+      <a href="#approach">Technical Approach</a>
+      <a href="#implementation">Implementation</a>
+      <a href="#experiments">Experimental Design</a>
+      <a href="#results">Results</a>
+      <a href="#reflection">Reflection</a>
+      <a href="#references">References</a>
+    </nav>
+  </header>
+
+  <section id="overview">
+    <h2>Overview (Abstract)</h2>
+    <p><span class="ph">[PLACEHOLDER: one-paragraph summary of goals, motivation, and outcomes.]</span></p>
+    <p><span class="ph">[PLACEHOLDER: optional second paragraph on scope, covering simulator, vehicles, and controller comparison.]</span></p>
+  </section>
+
+  <section id="approach">
+    <h2>Technical Approach</h2>
+    <p><span class="ph">[PLACEHOLDER: methods and algorithms, referencing at least two course topics
+    (kinematics, control, planning, estimation).]</span></p>
+
+    <h3>System Pipeline</h3>
+    <p><span class="ph">[PLACEHOLDER: CHASE → LINE_UP → PIT → RECOVER → (LINE_UP | STOP).]</span></p>
+
+    <h3>Algorithms &amp; Course Topics</h3>
+    <ul>
+      <li><span class="ph">[PLACEHOLDER: kinematics]</span></li>
+      <li><span class="ph">[PLACEHOLDER: control]</span></li>
+      <li><span class="ph">[PLACEHOLDER: planning]</span></li>
+      <li><span class="ph">[PLACEHOLDER: estimation]</span></li>
+    </ul>
+
+    <figure>Figure placeholder: system / state-machine diagram</figure>
+  </section>
+
+  <section id="implementation">
+    <h2>Implementation Details</h2>
+    <p><span class="ph">[PLACEHOLDER: system design, environment setup, module structure, and key
+    engineering decisions; include enough detail for reproducibility.]</span></p>
+
+    <table>
+      <thead>
+        <tr><th>Component</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Simulator</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
+        <tr><td>Controller</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
+        <tr><td>Planner / MPC</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
+        <tr><td>Metrics / Batch</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Reproducibility</h3>
+    <p><code>[PLACEHOLDER: command to run a trial]</code></p>
+  </section>
+
+  <section id="experiments">
+    <h2>Experimental Design</h2>
+    <p>Two experiments share one map, route, and harness. The first isolates the controller choice;
+    the second isolates the lead-vehicle condition.</p>
+
+    <h3>Experiment 1: Controller Comparison</h3>
+    <p><strong>Hypothesis.</strong> A predictive recovery controller (MPC) will complete more PITs,
+    cause less damage, and settle faster than a reactive PD controller, and the best line-up controller
+    will pair with MPC recovery.</p>
+    <p><strong>Design.</strong> A 3 × 2 full factorial crosses three line-up controllers with two
+    recovery controllers at a single reference lead condition (Covet at 45 mph). Each of the six
+    pairings is run once, all on the same map and route with a left-side PIT.</p>
+
+    <table>
+      <caption>Factor levels (Experiment 1).</caption>
+      <thead>
+        <tr><th>Factor</th><th>Levels</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Line-up controller</td><td>Pure Pursuit, Stanley, MPC</td></tr>
+        <tr><td>Recovery controller</td><td>PD, MPC</td></tr>
+        <tr><td>Controller pairings</td><td>3 × 2 = 6</td></tr>
+        <tr><td>Reference lead</td><td>Covet at 45 mph</td></tr>
+        <tr><td>Trials per pairing</td><td>1</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Controlled constants.</strong> Johnson Valley jv_hw_2 route, left-side PIT, lead start
+    speed of 30 mph, 120 s per-trial timeout, and one repeat per condition. Control runs at 60 Hz
+    simulation with a 20 Hz control interval.</p>
+    <p><strong>Independent and dependent variables.</strong> Independent: line-up controller and
+    recovery controller. Dependent: PIT success, pursuer and lead structural damage, number of PIT
+    attempts, settling time, and final lead speed.</p>
+    <p><strong>Evaluation metrics.</strong> A trial succeeds when the lead's final speed falls below
+    0.5 m/s. We report success rate, mean damage with its min–max range, mean attempts, mean settling
+    time, and mean final lead speed.</p>
+
+    <h3>Experiment 2: Lead-Condition Sensitivity</h3>
+    <p><strong>Hypothesis.</strong> Success and damage depend on the lead's speed and vehicle type,
+    and the effect of speed differs by vehicle because of size and mass.</p>
+    <p><strong>Design.</strong> Two one-factor-at-a-time sweeps share a common reference (Covet at
+    45 mph). Speed is varied on the Covet at 35, 45, and 50 mph; model is varied at 45 mph across
+    Covet, Vivace, and Fullsize. Both sweeps use all six controller pairings from Experiment 1,
+    producing the combined 30-trial data set.</p>
+
+    <table>
+      <caption>Factor levels (Experiment 2).</caption>
+      <thead>
+        <tr><th>Factor</th><th>Levels</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Lead speed (Covet)</td><td>35, 45, 50 mph</td></tr>
+        <tr><td>Lead model (at 45 mph)</td><td>Covet, Vivace, Fullsize</td></tr>
+        <tr><td>Shared reference</td><td>Covet at 45 mph</td></tr>
+        <tr><td>Controller pairings</td><td>All six from Experiment 1</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <caption>Vehicle geometry.</caption>
+      <thead>
+        <tr><th>Role</th><th>Model</th><th class="num">Length (m)</th><th class="num">Width (m)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Pursuer</td><td>ETK800</td><td class="num">4.67</td><td class="num">2.02</td></tr>
+        <tr><td>Lead</td><td>Covet</td><td class="num">3.92</td><td class="num">1.90</td></tr>
+        <tr><td>Lead</td><td>Vivace</td><td class="num">4.24</td><td class="num">1.97</td></tr>
+        <tr><td>Lead</td><td>Fullsize</td><td class="num">5.48</td><td class="num">2.22</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Independent and dependent variables.</strong> Independent: lead speed and lead model.
+    Dependent: the same outcome metrics as Experiment 1, grouped by speed and by model.</p>
+    <p><strong>Design note.</strong> Because speed and model share the Covet/45 reference, each is
+    tested one factor at a time and the speed × model interaction is not identifiable; a full 3 × 3
+    grid (54 trials) would resolve it. With one trial per cell, effects are reported as trends and
+    should be repeated for statistical confidence.</p>
+  </section>
+
+  <section id="results">
+    <h2>Results and Discussion</h2>
+    <p><span class="ph">[PLACEHOLDER: quantitative and qualitative results, interpretation,
+    limitations, relation to goals.]</span></p>
+
+    <table>
+      <caption>Table 1. Per-controller aggregate (n = 5 per controller).</caption>
+      <thead>
+        <tr>
+          <th>Controller</th>
+          <th class="num">Success</th>
+          <th class="num">Mean damage</th>
+          <th class="num">Damage range</th>
+          <th class="num">Attempts</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>PP + MPC</td><td class="num">100.0%</td><td class="num">3,513</td><td class="num">3,155–4,846</td><td class="num">1.6</td></tr>
+        <tr><td>Stanley + MPC</td><td class="num">80.0%</td><td class="num">4,125</td><td class="num">89–10,325</td><td class="num">1.2</td></tr>
+        <tr><td>MPC + MPC</td><td class="num">80.0%</td><td class="num">1,407</td><td class="num">23–3,286</td><td class="num">1.6</td></tr>
+        <tr><td>Stanley + PD</td><td class="num">60.0%</td><td class="num">13,043</td><td class="num">111–27,855</td><td class="num">1.0</td></tr>
+        <tr><td>PP + PD</td><td class="num">40.0%</td><td class="num">21,753</td><td class="num">3,426–44,644</td><td class="num">1.0</td></tr>
+        <tr><td>MPC + PD</td><td class="num">0.0%</td><td class="num">17,155</td><td class="num">9,770–29,494</td><td class="num">1.0</td></tr>
+      </tbody>
+    </table>
+    <p class="table-note">Controller names are “line-up + recovery.” Damage is BeamNG’s total structural-damage score; ranges span the five lead conditions.</p>
+
+    <table class="matrix">
+      <caption>Table 2. PIT success by controller and lead vehicle (✓ success, ✗ failure).</caption>
+      <thead>
+        <tr>
+          <th>Controller</th>
+          <th>covet_35</th>
+          <th>covet_45</th>
+          <th>covet_50</th>
+          <th>vivace_45</th>
+          <th>fullsize_45</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>PP + MPC</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+        <tr><td>Stanley + MPC</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="yes">✓</td></tr>
+        <tr><td>MPC + MPC</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+        <tr><td>Stanley + PD</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td></tr>
+        <tr><td>PP + PD</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td></tr>
+        <tr><td>MPC + PD</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <caption>Table 3. Results grouped by recovery controller (n = 15 each).</caption>
+      <thead>
+        <tr>
+          <th>Recovery</th>
+          <th class="num">Success</th>
+          <th class="num">Mean damage</th>
+          <th class="num">Damage range</th>
+          <th class="num">Attempts</th>
+          <th class="num">Settle (s)</th>
+          <th class="num">Lead final (mph)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>PD</td><td class="num">33.3%</td><td class="num">17,317</td><td class="num">111–44,644</td><td class="num">1.00</td><td class="num">7.63</td><td class="num">12.58</td></tr>
+        <tr><td>MPC</td><td class="num">86.7%</td><td class="num">3,015</td><td class="num">23–10,325</td><td class="num">1.47</td><td class="num">3.33</td><td class="num">1.54</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <caption>Table 4. Results grouped by line-up controller (n = 10 each).</caption>
+      <thead>
+        <tr>
+          <th>Line-up</th>
+          <th class="num">Success</th>
+          <th class="num">Mean damage</th>
+          <th class="num">Attempts</th>
+          <th class="num">Settle (s)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Pure Pursuit</td><td class="num">70.0%</td><td class="num">12,633</td><td class="num">1.3</td><td class="num">4.25</td></tr>
+        <tr><td>Stanley</td><td class="num">70.0%</td><td class="num">8,584</td><td class="num">1.1</td><td class="num">5.44</td></tr>
+        <tr><td>MPC</td><td class="num">40.0%</td><td class="num">9,281</td><td class="num">1.3</td><td class="num">6.76</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <caption>Table 5. Results grouped by lead-vehicle condition (n = 6 each).</caption>
+      <thead>
+        <tr>
+          <th>Lead condition</th>
+          <th class="num">Speed (mph)</th>
+          <th class="num">Success</th>
+          <th class="num">Mean damage</th>
+          <th class="num">Attempts</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>covet_35</td><td class="num">35</td><td class="num">33.3%</td><td class="num">9,632</td><td class="num">1.17</td></tr>
+        <tr><td>covet_45</td><td class="num">45</td><td class="num">83.3%</td><td class="num">10,855</td><td class="num">1.00</td></tr>
+        <tr><td>covet_50</td><td class="num">50</td><td class="num">66.7%</td><td class="num">13,647</td><td class="num">1.50</td></tr>
+        <tr><td>vivace_45</td><td class="num">45</td><td class="num">50.0%</td><td class="num">6,575</td><td class="num">1.33</td></tr>
+        <tr><td>fullsize_45</td><td class="num">45</td><td class="num">66.7%</td><td class="num">10,121</td><td class="num">1.17</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <caption>Table 6. Sensitivity to lead speed (n = 6 at 35 and 50 mph, n = 18 at 45 mph).</caption>
+      <thead>
+        <tr>
+          <th>Lead speed</th>
+          <th class="num">n</th>
+          <th class="num">Success</th>
+          <th class="num">Mean damage</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>35 mph</td><td class="num">6</td><td class="num">33.3%</td><td class="num">9,632</td></tr>
+        <tr><td>45 mph</td><td class="num">18</td><td class="num">66.7%</td><td class="num">9,184</td></tr>
+        <tr><td>50 mph</td><td class="num">6</td><td class="num">66.7%</td><td class="num">13,647</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <caption>Table 7. Sensitivity to lead-vehicle model (n = 18 Covet, n = 6 others).</caption>
+      <thead>
+        <tr>
+          <th>Lead model</th>
+          <th class="num">n</th>
+          <th class="num">Success</th>
+          <th class="num">Mean damage</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Covet</td><td class="num">18</td><td class="num">61.1%</td><td class="num">11,378</td></tr>
+        <tr><td>Vivace</td><td class="num">6</td><td class="num">50.0%</td><td class="num">6,575</td></tr>
+        <tr><td>Fullsize</td><td class="num">6</td><td class="num">66.7%</td><td class="num">10,121</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Key Findings</h3>
+    <ul>
+      <li><strong>Recovery controller dominates.</strong> MPC recovery reaches 86.7% success versus 33.3% for PD, with 5.7× lower mean damage (3,015 vs 17,317) and roughly twice the settling speed (3.3 s vs 7.6 s) (Table 3).</li>
+      <li><strong>PP + MPC is the best full stack.</strong> It succeeds in all five lead conditions and averages 3,513 damage; MPC + MPC has the lowest mean damage overall at 1,407 (Tables 1–2).</li>
+      <li><strong>Stanley + MPC is the most efficient success path.</strong> Among the high-success pairings it needs the fewest attempts per trial (1.2 vs 1.6 for PP + MPC and MPC + MPC), reaching 80% success with less iteration. With a single miss (vivace_45), it is a promising target for fine-tuning and further optimization (Tables 1–2).</li>
+      <li><strong>PD recovery is the binding constraint.</strong> No line-up controller lifts a PD pairing above 60% success, and MPC + PD fails every lead condition, regardless of how well the line-up is executed (Table 2).</li>
+      <li><strong>Line-up matters, but cannot compensate for weak recovery.</strong> Pure Pursuit, Stanley, and MPC line-ups all land in a 40–70% band, with Stanley yielding the lowest damage among them (8,584) (Table 4).</li>
+      <li><strong>Higher lead speed helps success but costs damage.</strong> Success climbs from 33.3% at 35 mph to 66.7% at 45–50 mph, while mean damage peaks at 50 mph (13,647) (Table 6).</li>
+      <li><strong>Lead-vehicle model shifts outcomes.</strong> Fullsize leads succeed most often (66.7%), Vivace least (50.0%), while Covet sits in between at 61.1% but with the highest mean damage (11,378) (Table 7).</li>
+    </ul>
+    <p class="table-note">Each condition was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically robust estimates.</p>
+
+    <figure>Video placeholder: successful PIT</figure>
+    <figure>Video placeholder: recovery / failure case</figure>
+    <figure>Embedded demo video placeholder #1</figure>
+    <figure>Embedded demo video placeholder #2</figure>
+
+    <h3>Limitations</h3>
+    <p><span class="ph">[PLACEHOLDER: e.g., sample size, single map/vehicle, no perception.]</span></p>
+  </section>
+
+  <section id="reflection">
+    <h2>Reflection and Future Work</h2>
+    <p><span class="ph">[PLACEHOLDER: what worked, what was difficult, and next steps.]</span></p>
+    <ul>
+      <li><span class="ph">[PLACEHOLDER: future work 1]</span></li>
+      <li><span class="ph">[PLACEHOLDER: future work 2]</span></li>
+      <li><span class="ph">[PLACEHOLDER: future work 3]</span></li>
+    </ul>
+  </section>
+
+  <section id="references">
+    <h2>References</h2>
+    <ol class="refs">
+      <li>BeamNG GmbH. <em>BeamNG.tech</em> (Version 0.39.4) [Computer software]. <a href="https://beamng.tech">https://beamng.tech</a></li>
+      <li>BeamNG GmbH. <em>BeamNGpy</em> (Version 1.37) [Computer software]. <a href="https://github.com/BeamNG/BeamNGpy">https://github.com/BeamNG/BeamNGpy</a></li>
+      <li>Coulter, R. C. (1992). <em>Implementation of the Pure Pursuit Path Tracking Algorithm</em> (Tech. Rep. CMU-RI-TR-92-01). Carnegie Mellon University, Robotics Institute.</li>
+      <li>Thrun, S., Montemerlo, M., Dahlkamp, H., et al. (2006). Stanley: The robot that won the DARPA Grand Challenge. <em>Journal of Field Robotics, 23</em>(9), 661–692.</li>
+      <li>Kong, J., Pfeiffer, M., Schildbach, G., &amp; Borrelli, F. (2015). Kinematic and dynamic vehicle models for autonomous driving control design. In <em>IEEE Intelligent Vehicles Symposium (IV)</em> (pp. 1094–1099).</li>
+      <li>Mayne, D. Q., Rawlings, J. B., Rao, C. V., &amp; Scokaert, P. O. M. (2000). Constrained model predictive control: Stability and optimality. <em>Automatica, 36</em>(6), 789–814.</li>
+      <li>Stellato, B., Banjac, G., Goulart, P., Bemporad, A., &amp; Boyd, S. (2020). OSQP: An operator splitting solver for quadratic programs. <em>Mathematical Programming Computation, 12</em>(4), 637–672.</li>
+      <li>Rajamani, R. (2011). <em>Vehicle Dynamics and Control</em> (2nd ed.). Springer.</li>
+      <li>Åström, K. J., &amp; Hägglund, T. (1995). <em>PID Controllers: Theory, Design, and Tuning</em> (2nd ed.). Instrument Society of America.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <div class="footer-grid">
+      <div>
+        <p class="footer-title">Autonomous-PITMAN</p>
+        <p>Autonomous PIT maneuver and post-impact recovery in BeamNG.tech.</p>
+      </div>
+      <div>
+        <p class="footer-head">Team</p>
+        <ul>
+          <li>Edison Xie</li>
+          <li>Nate Kujava</li>
+          <li>Sashvath Karthik</li>
+        </ul>
+      </div>
+      <div>
+        <p class="footer-head">Resources</p>
+        <ul>
+          <li><a href="https://github.com/nkujava/Autonomous-PITMAN">GitHub Repository</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="footer-bottom">
+      CS 580 &middot; Spring 2026 &middot; University of Wisconsin-Madison
+    </p>
+  </footer>
+
+</div>
+
+<script>
+  const navLinks = Array.from(document.querySelectorAll('nav a'));
+  const sections = navLinks
+    .map((a) => document.querySelector(a.getAttribute('href')))
+    .filter(Boolean);
+
+  function setActiveLink() {
+    const offset = 130;
+    let current = sections[0];
+    for (const s of sections) {
+      if (s.getBoundingClientRect().top <= offset) current = s;
+    }
+    if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 2) {
+      current = sections[sections.length - 1];
+    }
+    navLinks.forEach((a) =>
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current.id)
+    );
+  }
+
+  window.addEventListener('scroll', setActiveLink, { passive: true });
+  window.addEventListener('resize', setActiveLink);
+  setActiveLink();
+</script>
+
+</body>
+</html>
