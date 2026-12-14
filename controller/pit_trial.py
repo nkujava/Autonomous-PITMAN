@@ -224,6 +224,11 @@ def run_pit_trial(
     overrides.update(config_overrides)
     lead_size, pursuer_size = vehicle_size(lead), vehicle_size(pursuer)
     config = PitConfig.for_vehicles(*lead_size, *pursuer_size, **overrides)
+    if config.lineup_controller not in ("pure_pursuit", "stanley", "mpc"):
+        raise ValueError(
+            "lineup_controller must be 'pure_pursuit', 'stanley', or 'mpc'; "
+            f"got {config.lineup_controller!r}."
+        )
     print(f"  Lead {getattr(lead, 'model', '?')} {lead_size[0]:.2f}x{lead_size[1]:.2f} m, "
           f"Pursuer {getattr(pursuer, 'model', '?')} {pursuer_size[0]:.2f}x{pursuer_size[1]:.2f} m; "
           f"line-up {config.lineup_behind:.2f} m behind, {config.lineup_lateral:.2f} m to the "
@@ -245,12 +250,8 @@ def run_pit_trial(
 
     lineup_mpc = None
     lineup_planner = None
-    if recovery_controller == "mpc":
-        reference = (
-            "configured lane" if recovery_lane is not None
-            else "nearest BeamNG road centerline"
-        )
-        print(f"  MPC reference: {reference}", flush=True)
+    lineup_mpc_requested = config.lineup_controller == "mpc"
+    if recovery_controller == "mpc" or lineup_mpc_requested:
         from .mpc_recovery import (
             MAX_EXPERIMENTAL_PATH_SPEED, MAX_MODEL_SPEED, MAX_PATH_TRACKING_THROTTLE,
             MIN_MODEL_SPEED, MPCMode, MPCRecoveryController, THROTTLE_GAIN,
@@ -277,39 +278,62 @@ def run_pit_trial(
             path_tracking_max_speed
             if lineup_mpc_max_speed is not None else LINEUP_PLANNER_MAX_SPEED
         )
-        lineup_planner = RecedingHorizonPlanner(
-            limits=PlannerLimits(
-                max_speed=planner_max_speed,
-                max_acceleration=max(
-                    config.lineup_terminal_acceleration,
-                    THROTTLE_GAIN * MAX_PATH_TRACKING_THROTTLE,
+        if lineup_mpc_requested:
+            lineup_planner = RecedingHorizonPlanner(
+                limits=PlannerLimits(
+                    max_speed=planner_max_speed,
+                    max_acceleration=max(
+                        config.lineup_terminal_acceleration,
+                        THROTTLE_GAIN * MAX_PATH_TRACKING_THROTTLE,
+                    ),
+                    max_deceleration=config.lineup_terminal_deceleration,
+                    max_lateral_acceleration=6.0,
                 ),
-                max_deceleration=config.lineup_terminal_deceleration,
-                max_lateral_acceleration=6.0,
-            ),
-        )
-        lineup_lane_width = max(3.0, config.lineup_lateral + 1.0)
-        lineup_mpc = MPCRecoveryController(
-            config,
-            lane=RecoveryLane(0.0, 0.0, 0.0, half_width=lineup_lane_width),
-            path_tracking_max_speed=path_tracking_max_speed,
-            vehicle_model=mpc_vehicle_model,
-        )
-        print(
-            f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-{active_recovery_max_speed:.1f} m/s; "
-            f"LINE_UP MPC envelope: {MIN_MODEL_SPEED:.1f}-{path_tracking_max_speed:.1f} m/s "
-            f"({MIN_MODEL_SPEED * 2.23694:.0f}-{path_tracking_max_speed * 2.23694:.0f} mph); "
-            f"planner range: 0.0-{planner_max_speed:.1f} m/s. "
-            f"Outside its envelope, LINE_UP uses state-machine control.",
-            flush=True,
-        )
-        if lineup_mpc_max_speed is not None:
+            )
+            lineup_lane_width = max(3.0, config.lineup_lateral + 1.0)
+            lineup_mpc = MPCRecoveryController(
+                config,
+                lane=RecoveryLane(0.0, 0.0, 0.0, half_width=lineup_lane_width),
+                path_tracking_max_speed=path_tracking_max_speed,
+                vehicle_model=mpc_vehicle_model,
+            )
             print(
-                "  WARNING: LINE_UP speed extension is experimental; the vehicle fit "
-                "above 21 m/s is extrapolated.",
+                f"  LINE_UP MPC envelope: {MIN_MODEL_SPEED:.1f}-{path_tracking_max_speed:.1f} m/s "
+                f"({MIN_MODEL_SPEED * 2.23694:.0f}-{path_tracking_max_speed * 2.23694:.0f} mph); "
+                f"planner range: 0.0-{planner_max_speed:.1f} m/s. "
+                f"Outside its envelope, LINE_UP uses state-machine control.",
                 flush=True,
             )
-        print("  MPC modes: LINE_UP=PATH_TRACKING; RECOVER=RECOVERY.", flush=True)
+            if lineup_mpc_max_speed is not None:
+                print(
+                    "  WARNING: LINE_UP speed extension is experimental; the vehicle fit "
+                    "above 21 m/s is extrapolated.",
+                    flush=True,
+                )
+        else:
+            print(
+                f"  LINE_UP controller: {config.lineup_controller} (state-machine control).",
+                flush=True,
+            )
+        if recovery_controller == "mpc":
+            reference = (
+                "configured lane" if recovery_lane is not None
+                else "nearest BeamNG road centerline"
+            )
+            print(f"  MPC reference: {reference}", flush=True)
+            print(
+                f"  RECOVER MPC speed envelope: {MIN_MODEL_SPEED:.1f}-"
+                f"{active_recovery_max_speed:.1f} m/s.",
+                flush=True,
+            )
+            recovery_mode = "RECOVER=RECOVERY"
+        else:
+            recovery_mode = f"RECOVER={recovery_controller}"
+        lineup_mode = (
+            "LINE_UP=PATH_TRACKING" if lineup_mpc_requested
+            else f"LINE_UP={config.lineup_controller}"
+        )
+        print(f"  Modes: {lineup_mode}; {recovery_mode}.", flush=True)
         print(
             f"  LINE_UP handoff: {config.chase_distance:.1f} m, "
             f"minimum speed {config.chase_handoff_min_speed:.1f} m/s; "
