@@ -1,0 +1,31 @@
+# Low-overhead controller x lead-vehicle sweep (jv_hw_2, etk800 police pursuer).
+# Runs in one headless BeamNG session, deterministic stepping, no camera/replay.
+#
+#   .\venv\Scripts\python.exe Scripts\run_batch.py Configs\batch_jv_hw_2.yaml --limit 2
+#
+# Mirrors the known-good automated setup: left-side PIT, Lead given a 30 mph
+# running start, and the tuned `left_side` pit config (chase_distance 20 m).
+name: jv_hw_2 sweep
+scenario: jv_hw_2
+level: johnson_valley
+prefab: Scenarios/jv_hw_2/jv_hw_2.prefab.json
+pit_config: left_side    # tuned left-side parameters (chase_distance 20 m)
+route_speed_mph: 45
+lead_start_mph: 30
+timeout_s: 120
+repeats: 1
+
+controllers:
+  - {name: pp_pd,       lineup_controller: pure_pursuit, recovery_controller: pd,  side: -1}
+  - {name: stanley_pd,  lineup_controller: stanley,      recovery_controller: pd,  side: -1}
+  - {name: mpc_pd,      lineup_controller: mpc,          recovery_controller: pd,  side: -1}
+  - {name: pp_mpc,      lineup_controller: pure_pursuit, recovery_controller: mpc, side: -1}
+  - {name: stanley_mpc, lineup_controller: stanley,      recovery_controller: mpc, side: -1}
+  - {name: mpc_mpc,     lineup_controller: mpc,          recovery_controller: mpc, side: -1}
+
+lead_variants:
+  - {name: covet_35,    route_speed_mph: 35}
+  - {name: covet_45,    route_speed_mph: 45}
+  - {name: covet_50,    route_speed_mph: 50}
+  - {name: vivace_45,   jbeam: vivace,   partConfig: vehicles/vivace/ardente_190d_DCT.pc, route_speed_mph: 45}
+  - {name: fullsize_45, jbeam: fullsize, partConfig: vehicles/fullsize/police.pc,         route_speed_mph: 45}

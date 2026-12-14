@@ -1,4 +1,4 @@
-# PIT controller parameters: default tuning (matches the PitConfig defaults in code).
+# PIT controller parameters: default tuning (PitConfig defaults, MPC line-up).
 #
 # Copy this file to make a new variant, then select it with PIT_CONFIG in a
 # Scenarios/*/pit.py script. Keys are PitConfig fields in
@@ -41,7 +41,7 @@ lineup_stabilization_timeout: 1.0 # s outside planner bound before RECOVER
 # --- LINE_UP: closing in ----------------------------------------------------
 lookahead: 8.0             # m pure-pursuit look-ahead
 lineup_lookahead_time: 0.75 # s minimum preview time for high-speed LINE_UP steering
-lineup_controller: pure_pursuit  # "pure_pursuit" or "stanley"
+lineup_controller: mpc     # "pure_pursuit", "stanley", or "mpc"
 stanley_cross_track_gain: 1.0    # cross-track error gain for Stanley
 stanley_wheelbase: 2.8           # m, for curvature feedforward
 lineup_speed_deadband: 0.25 # m/s speed-control deadband during LINE_UP

@@ -8,3 +8,4 @@ max_closing_speed: 8.0
 lineup_lookahead_time: 0.75
 entry_hold_time: 0.4
 speed_tolerance: 1.5
+lineup_controller: mpc

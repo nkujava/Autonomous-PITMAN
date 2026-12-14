@@ -154,7 +154,7 @@ class PitConfig:
     lineup_terminal_deceleration: float = 2.5  # m/s^2 near the final lineup point
     lineup_staging_clearance: float = 2.0  # m behind the Lead's footprint before moving alongside
     pit_contact_grace_time: float = 0.6  # s to establish PIT contact before yaw-only aborts
-    lineup_controller: str = "pure_pursuit"  # "pure_pursuit" or "stanley"
+    lineup_controller: str = "pure_pursuit"  # "pure_pursuit", "stanley", or "mpc"
     # Stanley controller for LINE_UP
     stanley_cross_track_gain: float = 1.0    # cross-track error gain
     stanley_wheelbase: float = 2.8           # m, for curvature feedforward
