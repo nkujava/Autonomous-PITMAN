@@ -338,10 +338,10 @@
         <tr><th>Role</th><th>Model</th><th class="num">Length (m)</th><th class="num">Width (m)</th></tr>
       </thead>
       <tbody>
-        <tr><td>Pursuer</td><td>ETK800</td><td class="num">4.67</td><td class="num">2.02</td></tr>
+        <tr><td>Pursuer</td><td>ETK800</td><td class="num">4.67</td><td class="num">2.04</td></tr>
         <tr><td>Lead</td><td>Covet</td><td class="num">3.92</td><td class="num">1.90</td></tr>
         <tr><td>Lead</td><td>Vivace</td><td class="num">4.24</td><td class="num">1.97</td></tr>
-        <tr><td>Lead</td><td>Fullsize</td><td class="num">5.48</td><td class="num">2.22</td></tr>
+        <tr><td>Lead</td><td>Fullsize</td><td class="num">5.48</td><td class="num">2.26</td></tr>
       </tbody>
     </table>
 
@@ -502,17 +502,17 @@
       <li><strong>Higher lead speed helps success but costs pursuer damage.</strong> Success climbs from 33.3% at 35 mph to 66.7% at 45–50 mph, while mean pursuer damage peaks at 50 mph (13,647) (Table 6).</li>
       <li><strong>Lead-vehicle model shifts outcomes.</strong> Fullsize leads succeed most often (66.7%), Vivace least (50.0%), while Covet sits in between at 61.1% but with the highest mean pursuer damage (11,378) (Table 7).</li>
     </ul>
-    <p class="table-note">Each condition was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically robust estimates.</p>
+    <p class="table-note">Each condition was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically reliable estimates.</p>
 
     <h3>Limitations</h3>
     <p>Our evaluation is intentionally narrow and should be read as an initial feasibility study rather than a definitive benchmark.</p>
     <ul>
-      <li><strong>Single run per condition.</strong> The full sweep is n = 1 per controller and lead condition (30 trials total). Each trial runs up to 90 s of simulated driving and takes roughly 30 to 60 s of wall-clock time in headless BeamNG.tech, including scenario load and reset. Repeating every condition enough times for statistical power (10+ per cell) would therefore turn the sweep into a multi-hour run, so we treat the group means as observed trends rather than statistically robust estimates and report no confidence intervals or significance tests.</li>
-      <li><strong>One route and environment.</strong> Every trial uses the same road, initial 30 m gap, left-side approach, and dry surface. Road curvature, friction variation, weather, traffic, and right-side PITs remain untested.</li>
+      <li><strong>Single run per condition.</strong> The full sweep is n = 1 per controller and lead condition (30 trials total). Each trial runs with a 120 s timeout and takes roughly 1 to 2 minutes of wall-clock time in headless BeamNG.tech, including scenario load and reset. Repeating every condition enough times for statistical power (10+ per cell) would therefore turn the sweep into a multi-hour run, so we treat the group means as observed trends rather than statistically reliable estimates and report no confidence intervals or significance tests.</li>
+      <li><strong>One route and environment.</strong> Every trial uses the same road, spawn layout, left-side approach, and dry surface. Road curvature, friction variation, weather, traffic, and right-side PITs remain untested.</li>
       <li><strong>No perception or estimation.</strong> Controllers consume ground-truth simulator poses and velocities. Sensor noise, latency, occlusion, and state estimation are absent, so the results reflect a best-case perception setting.</li>
       <li><strong>Limited vehicle set.</strong> The pursuer is always an ETK800, and the lead variants cover three models across a small speed sweep. Tire models, mass and geometry variation, and heavier or articulated leads are not represented.</li>
       <li><strong>Coarse success and damage metrics.</strong> Success is a binary threshold (final lead speed below 0.5 m/s) that ignores final heading and lane position. Damage is BeamNG's cumulative structural scalar, which is not physically calibrated and is not directly comparable across vehicle models; lead damage is recorded but not analyzed in depth.</li>
-      <li><strong>Model and solver fidelity.</strong> The MPC recovery uses a kinematic bicycle model without tire slip or load transfer, so hard contact and post-impact dynamics fall outside its validity. The 40 ms solver budget at 20 Hz can also yield short-horizon or infeasible solves.</li>
+      <li><strong>Model and solver fidelity.</strong> The MPC recovery uses a linearized dynamic model fitted from ETK800 telemetry, without explicit tire-slip or load-transfer physics, so hard contact and post-impact dynamics fall outside its validity. The 40 ms solver budget at 20 Hz can also yield short-horizon or infeasible solves.</li>
       <li><strong>Simulation only.</strong> All results come from BeamNG.tech; there is no sim-to-real validation, hardware deployment, or learned policy. Soft-body non-determinism and single-process deadlocks also constrained how many trials we could run.</li>
     </ul>
   </section>
@@ -532,7 +532,7 @@
       <div class="video-slot">
         <video controls preload="metadata" playsinline poster="assets/poster_birds_eye.jpg" src="assets/Autonomous%20Vehicle%20-%20Bird%20s%20Eye_720p.mp4"></video>
       </div>
-      <figcaption><strong>Video 2. Bird's Eye</strong>: overhead view of the PIT contact</figcaption>
+      <figcaption><strong>Video 2. Bird's Eye</strong>: overhead view of the vehicle</figcaption>
     </figure>
 
     <figure class="video">
@@ -559,7 +559,7 @@
     <ul>
       <li><strong>Statistical power and coverage.</strong> Repeat every cell 10+ times and add maps, friction levels, road curvature, and right-side PITs, then report confidence intervals and run a proper factorial analysis.</li>
       <li><strong>Perception in the loop.</strong> Replace ground-truth poses with camera or LiDAR estimation, inject sensor noise and latency, and study how PIT and recovery degrade, with an eye toward sim-to-real transfer.</li>
-      <li><strong>Higher-fidelity dynamics.</strong> Move from the kinematic bicycle model to a dynamic tire model with load transfer, or learn a residual dynamics model, so hard contact and post-impact motion stay inside the controller's validity.</li>
+      <li><strong>Higher-fidelity dynamics.</strong> Move from the linearized dynamic model to a higher-fidelity dynamic tire model with load transfer, or learn a residual dynamics model, so hard contact and post-impact motion stay inside the controller's validity.</li>
       <li><strong>Contact-aware and adaptive PIT.</strong> Plan the PIT itself rather than firing on fixed thresholds, choosing the side, timing, and closing speed from the lead's speed and model, and supervise execution in closed loop.</li>
       <li><strong>Reactive and calibrated evaluation.</strong> Make the lead an adversary that steers and brakes to resist, and calibrate the damage and success metrics against physical severity so results are comparable across vehicles and to real-world data.</li>
     </ul>
@@ -568,14 +568,14 @@
   <section id="reproducibility">
     <h2>Reproducibility</h2>
     <p>All experiments run headless through the same batch harness. From the repository root:</p>
-    <pre><code># Install dependencies (Python 3.13, BeamNG.tech already installed)
-py -V:3.13 -m pip install -r requirements.txt
+    <pre><code># Install dependencies (Python 3.12, BeamNG.tech already installed)
+py -V:3.12 -m pip install -r requirements.txt
 
 # Single trial (add --gui to watch in the simulator window)
-py -V:3.13 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
+py -V:3.12 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
 
 # Full 3x2 sweep: 6 controllers x 5 lead conditions
-py -V:3.13 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml
+py -V:3.12 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml
 
 # Useful flags: --limit 1  --repeats 10  --only-lead covet_45
 #   --only-controller pp_mpc  --beamng-home "C:\BeamNG.tech"</code></pre>
@@ -584,25 +584,25 @@ py -V:3.13 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml
     in Results. A single long-lived process deadlocks after roughly 18 scenario reloads, so the reported
     sweep was executed one controller per fresh process and then merged:</p>
     <pre><code>foreach ($c in "pp_pd","stanley_pd","mpc_pd","pp_mpc","stanley_mpc","mpc_mpc") {
-    py -V:3.13 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml --only-controller $c
+    py -V:3.12 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml --only-controller $c
 }</code></pre>
     <p>Controller, lead, and recovery parameters live in <code>Configs/batch_jv_hw_2.yaml</code> and
     <code>controller/configs/*.yaml</code>; the offline unit tests run without the simulator via
-    <code>py -V:3.13 -m unittest discover -s tests -v</code>.</p>
+    <code>py -V:3.12 -m unittest discover -s tests -v</code>.</p>
   </section>
 
   <section id="references">
     <h2>References</h2>
     <ol class="refs">
-      <li>BeamNG GmbH. <em>BeamNG.tech</em> (Version 0.39.4) [Computer software]. <a href="https://beamng.tech">https://beamng.tech</a></li>
-      <li>BeamNG GmbH. <em>BeamNGpy</em> (Version 1.37) [Computer software]. <a href="https://github.com/BeamNG/BeamNGpy">https://github.com/BeamNG/BeamNGpy</a></li>
-      <li>Coulter, R. C. (1992). <em>Implementation of the Pure Pursuit Path Tracking Algorithm</em> (Tech. Rep. CMU-RI-TR-92-01). Carnegie Mellon University, Robotics Institute.</li>
+      <li>BeamNG GmbH. (2026). <em>BeamNG.tech</em> (Version 0.39.4.0) [Computer software]. <a href="https://beamng.tech">https://beamng.tech</a></li>
+      <li>BeamNG GmbH. (2026). <em>BeamNGpy</em> (Version 1.37) [Computer software]. <a href="https://github.com/BeamNG/BeamNGpy">https://github.com/BeamNG/BeamNGpy</a></li>
+      <li>Coulter, R. C. (1992). <em>Implementation of the Pure Pursuit Path Tracking Algorithm</em> (Tech. Rep. CMU-RI-TR-92-01). Carnegie Mellon University, Robotics Institute. <a href="https://publications.ri.cmu.edu/implementation-of-the-pure-pursuit-path-tracking-algorithm">https://publications.ri.cmu.edu/implementation-of-the-pure-pursuit-path-tracking-algorithm</a></li>
       <li>Thrun, S., Montemerlo, M., Dahlkamp, H., et al. (2006). Stanley: The robot that won the DARPA Grand Challenge. <em>Journal of Field Robotics, 23</em>(9), 661–692. <a href="https://doi.org/10.1002/rob.20147">https://doi.org/10.1002/rob.20147</a></li>
       <li>Kong, J., Pfeiffer, M., Schildbach, G., &amp; Borrelli, F. (2015). Kinematic and dynamic vehicle models for autonomous driving control design. In <em>IEEE Intelligent Vehicles Symposium (IV)</em> (pp. 1094–1099). <a href="https://doi.org/10.1109/IVS.2015.7225830">https://doi.org/10.1109/IVS.2015.7225830</a></li>
       <li>Mayne, D. Q., Rawlings, J. B., Rao, C. V., &amp; Scokaert, P. O. M. (2000). Constrained model predictive control: Stability and optimality. <em>Automatica, 36</em>(6), 789–814. <a href="https://doi.org/10.1016/S0005-1098(99)00214-9">https://doi.org/10.1016/S0005-1098(99)00214-9</a></li>
       <li>Stellato, B., Banjac, G., Goulart, P., Bemporad, A., &amp; Boyd, S. (2020). OSQP: An operator splitting solver for quadratic programs. <em>Mathematical Programming Computation, 12</em>(4), 637–672. <a href="https://doi.org/10.1007/s12532-020-00179-2">https://doi.org/10.1007/s12532-020-00179-2</a></li>
       <li>Rajamani, R. (2012). <em>Vehicle Dynamics and Control</em> (2nd ed.). Springer. <a href="https://doi.org/10.1007/978-1-4614-1433-9">https://doi.org/10.1007/978-1-4614-1433-9</a></li>
-      <li>Åström, K. J., &amp; Hägglund, T. (1995). <em>PID Controllers: Theory, Design, and Tuning</em> (2nd ed.). Instrument Society of America.</li>
+      <li>Åström, K. J., &amp; Hägglund, T. (1995). <em>PID Controllers: Theory, Design, and Tuning</em> (2nd ed.). Instrument Society of America. ISBN 1-55617-516-7.</li>
     </ol>
   </section>
 
@@ -628,7 +628,7 @@ py -V:3.13 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml
       </div>
     </div>
     <p class="footer-bottom">
-      CS 580 &middot; Spring 2026 &middot; University of Wisconsin-Madison
+      CS 580 &middot; Fall 2026 &middot; University of Wisconsin-Madison
     </p>
   </footer>
 
