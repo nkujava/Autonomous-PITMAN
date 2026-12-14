@@ -7,9 +7,9 @@ BeamNG.tech simulation of an autonomous police car performing a PIT maneuver and
 From the repository root:
 
 ```powershell
-py -V:3.13 -m pip install -r requirements.txt
-py -V:3.13 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
-py -V:3.13 -m unittest discover -s tests -v    # offline tests, no simulator needed
+py -V:3.12 -m pip install -r requirements.txt
+py -V:3.12 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
+py -V:3.12 -m unittest discover -s tests -v    # offline tests, no simulator needed
 ```
 ## PIT controller (`controller/`)
 

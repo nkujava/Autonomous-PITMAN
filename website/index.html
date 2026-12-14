@@ -113,6 +113,8 @@
       font-size: 14px;
     }
     figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
+    figure.diagram { padding: 14px 12px 10px; background: #fff; }
+    figure.diagram svg { width: 100%; height: auto; display: block; }
 
     figure.video {
       margin: 18px 0;
@@ -232,43 +234,82 @@
 
   <section id="overview">
     <h2>Overview (Abstract)</h2>
-    <p><span class="ph">[PLACEHOLDER: one-paragraph summary of goals, motivation, and outcomes.]</span></p>
-    <p><span class="ph">[PLACEHOLDER: optional second paragraph on scope, covering simulator, vehicles, and controller comparison.]</span></p>
+    <p>Autonomous-PITMAN studies an autonomous pursuer that closes on a moving lead vehicle, executes a PIT maneuver, and recovers control afterward in BeamNG.tech (BeamNG GmbH, 2026). The project asks two questions: whether a predictive recovery controller makes the maneuver more reliable and less damaging than a reactive baseline, and whether the line-up controller matters as much as the recovery controller. We built a hierarchical state machine that separates chase, line-up, contact, and recovery, then ran a 3 × 2 factorial sweep of three line-up controllers (Pure Pursuit, Stanley, MPC) and two recovery controllers (PD, MPC) across five lead conditions, for 30 trials. MPC recovery reached 86.7% success versus 33.3% for PD, with 5.7× lower mean pursuer damage and roughly twice the settling speed. The best full stack, Pure Pursuit line-up with MPC recovery, succeeded in all five lead conditions. With one trial per cell, these are trends rather than statistically powered estimates.</p>
+    <p><strong>Scope.</strong> All experiments run headless in BeamNG.tech on the Johnson Valley <code>jv_hw_2</code> route. The pursuer is an ETK800; the lead is a Covet at 35, 45, or 50 mph, or a Vivace or Fullsize at 45 mph. The sweep uses a left-side PIT, a dry surface, and ground-truth simulator state. There is no perception pipeline, no right-side PIT, and no sim-to-real validation. The site reports the controller comparison, the lead-condition sensitivity, selected video clips, and the reproducibility path.</p>
   </section>
 
   <section id="approach">
     <h2>Technical Approach</h2>
-    <p><span class="ph">[PLACEHOLDER: methods and algorithms, referencing at least two course topics
-    (kinematics, control, planning, estimation).]</span></p>
+    <p>The core is a hierarchical state machine that switches between behaviors instead of trying to solve pursuit, contact, and recovery with one controller. BeamNG's built-in chase AI handles the long-range approach; our code takes over for the staged line-up, the PIT push, and the recovery. Line-up is a path-tracking problem on a moving offset line beside the lead, and we compare Pure Pursuit, Stanley, and MPC. The PIT is a short throttle-ramped push that ends when the pursuer predicts its own loss of control. Recovery is either a PD heading hold or a linear MPC that tracks a road-aligned reference and matches the lead's speed. The approach draws on kinematics (bicycle-style path tracking and constant-curvature rollouts), control (PD, PID, and constrained MPC solved as a quadratic program), planning (a receding-horizon rollout toward a predicted lead target), and estimation (finite-difference yaw rate, sideslip, and short-horizon stability prediction from ground-truth state).</p>
 
     <h3>System Pipeline</h3>
-    <p><span class="ph">[PLACEHOLDER: CHASE → LINE_UP → PIT → RECOVER → (LINE_UP | STOP).]</span></p>
+    <p><strong>CHASE → LINE_UP → PIT → RECOVER → (LINE_UP or STOP).</strong> In CHASE, BeamNG's chase AI follows the lead with a speed limit of the lead's speed plus 2 m/s. The tuned left-side configuration hands control to LINE_UP within 20 m once the pursuer is moving at least 6 m/s and is still behind the lead. LINE_UP first stages behind the lead's footprint, then closes to a rear-quarter point with a distance-based speed profile that tapers to the lead's speed. The line-up controller steers toward a moving offset line while a speed PI tracks the tapered target. PIT entry requires speed error within 0.5 m/s, longitudinal error within 0.75 m, lateral error within 0.6 m, heading within 12°, no estimated footprint overlap, and the alignment to hold for 0.2 s. PIT steers into the rear quarter with a throttle ramp from 0.7 to 1.0 and exits on predicted loss of control, a 60° lead spin, or a 5 s timeout. RECOVER damps yaw, holds the road heading, and matches the lead's speed. It returns to LINE_UP when stable and the lead is still moving, or goes to STOP when the lead is stopped or recovery times out. STOP brakes to a park.</p>
 
     <h3>Algorithms &amp; Course Topics</h3>
     <ul>
-      <li><span class="ph">[PLACEHOLDER: kinematics]</span></li>
-      <li><span class="ph">[PLACEHOLDER: control]</span></li>
-      <li><span class="ph">[PLACEHOLDER: planning]</span></li>
-      <li><span class="ph">[PLACEHOLDER: estimation]</span></li>
+      <li><strong>Kinematics.</strong> Pure Pursuit aims at a point a look-ahead distance along a line parallel to the lead, and the steering angle follows the pursuit geometry. Stanley combines heading error, a speed-scaled cross-track term, and a curvature feedforward term from the lead's yaw rate. The receding-horizon planner integrates constant-curvature arcs with steering-slew, lateral-acceleration, and speed limits, so each candidate rollout is kinematically feasible. The lead frame, with longitudinal and lateral coordinates, is the common frame for line-up and contact detection; vehicle bounding boxes scale the line-up and contact geometry (Coulter, 1992; Thrun et al., 2006; Rajamani, 2012).</li>
+      <li><strong>Control.</strong> The PD baseline uses heading error and yaw rate, and a speed PI tracks the line-up target. The MPC solves a constrained quadratic program at 20 Hz over a 1 s horizon with 20 steps. It penalizes cross-track, heading, lateral speed, yaw rate, speed error, input effort, and input changes, with soft lane bounds. It has two modes: PATH_TRACKING for line-up and RECOVERY for post-impact stabilization. The ETK800 model includes steering lag as a sixth state and is re-linearized in 2 m/s increments. OSQP solves each program under a 40 ms budget; late or infeasible solves fall back to a bounded safe command (Mayne et al., 2000; Stellato et al., 2020; Kong et al., 2015; Åström &amp; Hägglund, 1995).</li>
+      <li><strong>Planning.</strong> The line-up planner is a receding-horizon rollout: 40 steps at 0.05 s (2 s), three turn gains by three braking fractions, scored on terminal distance, overshoot, and effort. It projects the lead's rear-quarter target 0.75 s ahead, tapers closing speed to zero at the target, and a road-edge guard brakes and steers inward when the measured state or planned horizon approaches the estimated 7 m corridor edge. The PIT is intentionally a short threshold-triggered push rather than a closed-loop plan, which keeps contact repeatable and makes the recovery comparison clean.</li>
+      <li><strong>Estimation.</strong> The state machine consumes ground-truth poses and velocities, so there is no perception stack. It still derives the quantities the controllers need: yaw rate by finite difference of heading, sideslip from the velocity vector in the body frame, and a low-pass-filtered linear extrapolation of yaw rate, sideslip, and heading error 0.2 s ahead for the loss-of-control check. During recovery, the trial queries BeamNG's map API for the nearest road centerline and tangent, estimates a usable half-width from the 7 m road width and the pursuer's width, and supplies that reference to the MPC. If the road reference is unavailable, recovery brakes rather than inventing a lane.</li>
     </ul>
 
-    <figure>Figure placeholder: system / state-machine diagram</figure>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="sm-title sm-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="sm-title">PIT state machine</title>
+        <desc id="sm-desc">States CHASE, LINE_UP, PIT, RECOVER, and STOP with the main transitions.</desc>
+        <defs>
+          <marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#5f6672"/>
+          </marker>
+        </defs>
+        <g fill="#f6f7f9" stroke="#2f6feb" stroke-width="1.5">
+          <rect x="15" y="100" width="140" height="54" rx="6"/>
+          <rect x="190" y="100" width="140" height="54" rx="6"/>
+          <rect x="365" y="100" width="140" height="54" rx="6"/>
+          <rect x="540" y="100" width="140" height="54" rx="6"/>
+          <rect x="540" y="225" width="140" height="54" rx="6"/>
+        </g>
+        <g fill="#1c1f24" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="14" font-weight="600" text-anchor="middle" dominant-baseline="middle">
+          <text x="85" y="127">CHASE</text>
+          <text x="260" y="127">LINE_UP</text>
+          <text x="435" y="127">PIT</text>
+          <text x="610" y="127">RECOVER</text>
+          <text x="610" y="252">STOP</text>
+        </g>
+        <g fill="none" stroke="#5f6672" stroke-width="1.5" marker-end="url(#sm-arrow)">
+          <path d="M 155 127 L 185 127"/>
+          <path d="M 330 127 L 360 127"/>
+          <path d="M 505 127 L 535 127"/>
+          <path d="M 570 154 C 570 195, 260 195, 260 158"/>
+          <path d="M 610 154 L 610 220"/>
+          <path d="M 260 100 C 260 60, 85 60, 85 95"/>
+        </g>
+        <g fill="#5f6672" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="11.5" text-anchor="middle">
+          <text x="170" y="86">≤ 20 m, moving, behind lead</text>
+          <text x="345" y="86">aligned, held 0.2 s</text>
+          <text x="522" y="86">loss of control / spin / 5 s</text>
+          <text x="415" y="213">stable, lead still moving</text>
+          <text x="625" y="212" text-anchor="start">lead stopped / timeout</text>
+          <text x="172" y="48">fell behind + cooldown</text>
+        </g>
+      </svg>
+      <figcaption><strong>Figure 1.</strong> State machine. The main loop is CHASE → LINE_UP → PIT → RECOVER; RECOVER returns to LINE_UP while the lead is still moving and ends in STOP when the lead stops. LINE_UP can hand back to CHASE if the pursuer falls behind and the collision cooldown has elapsed.</figcaption>
+    </figure>
   </section>
 
   <section id="implementation">
     <h2>Implementation Details</h2>
-    <p><span class="ph">[PLACEHOLDER: system design, environment setup, module structure, and key
-    engineering decisions; include enough detail for reproducibility.]</span></p>
+    <p>The implementation is a Python package in <code>controller/</code> plus scenario scripts in <code>Scenarios/</code> and YAML configurations in <code>Configs/</code>. The state machine is pure Python and does not import BeamNGpy, so the control logic is unit-testable without the simulator. <code>controller/pit_trial.py</code> is the simulator loop: it polls both vehicles at 60 Hz, runs the state machine every third step at 20 Hz, and writes per-tick samples and state-transition events to the metrics sinks. BeamNG.tech runs headless and deterministic (pause, <code>set_deterministic(steps_per_second=60)</code>, then <code>step(3)</code>), with the pursuer's lightbar on and the lead driven by BeamNG's AI along the route. Vehicle dimensions come from <code>get_bbox()</code> and scale the line-up and contact geometry; an implausible box falls back to a model-specific size. The MPC is built once per trial with OSQP and re-linearized as speed changes. The batch harness runs one controller per fresh process to avoid the long-lived-process deadlock, then merges the per-controller CSV files. Offline tests cover the state machine, the Stanley controller, metrics, and config loading.</p>
 
     <table>
       <thead>
         <tr><th>Component</th><th>Description</th></tr>
       </thead>
       <tbody>
-        <tr><td>Simulator</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
-        <tr><td>Controller</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
-        <tr><td>Planner / MPC</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
-        <tr><td>Metrics / Batch</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
+        <tr><td>Simulator</td><td>BeamNG.tech 0.39.4.0 (BeamNG GmbH, 2026) with BeamNGpy 1.37 (BeamNG GmbH, 2026); headless deterministic 60 Hz stepping; Johnson Valley <code>jv_hw_2</code> prefab; ground-truth state; 120 s trial timeout.</td></tr>
+        <tr><td>Controller</td><td>Pure-Python <code>PitStateMachine</code> with CHASE, LINE_UP, PIT, RECOVER, and STOP; BeamNG chase AI; Pure Pursuit, Stanley, or MPC line-up; speed PI; PD or MPC recovery; geometry scaled from vehicle bounding boxes.</td></tr>
+        <tr><td>Planner / MPC</td><td>Receding-horizon planner (40 steps at 0.05 s, 9 rollouts) for line-up; 5/6-state linear MPC (20-step, 1 s horizon, 20 Hz, 40 ms OSQP budget) for PATH_TRACKING and RECOVERY; ETK800 steering-lag model; road-aware soft lane bounds.</td></tr>
+        <tr><td>Metrics / Batch</td><td><code>MetricsCollector</code> with CSV, JSONL, and console sinks; per-tick samples and transition/PIT events; summary computes success (final lead speed below 0.5 m/s), attempts, settle time, and final lead speed; <code>Scripts/run_batch.py</code> runs 6 controllers × 5 leads, one process per controller, then merges results.</td></tr>
       </tbody>
     </table>
   </section>
@@ -509,7 +550,7 @@
     <ul>
       <li><strong>Single run per condition.</strong> The full sweep is n = 1 per controller and lead condition (30 trials total). Each trial runs with a 120 s timeout and takes roughly 1 to 2 minutes of wall-clock time in headless BeamNG.tech, including scenario load and reset. Repeating every condition enough times for statistical power (10+ per cell) would therefore turn the sweep into a multi-hour run, so we treat the group means as observed trends rather than statistically reliable estimates and report no confidence intervals or significance tests.</li>
       <li><strong>One route and environment.</strong> Every trial uses the same road, spawn layout, left-side approach, and dry surface. Road curvature, friction variation, weather, traffic, and right-side PITs remain untested.</li>
-      <li><strong>No perception or estimation.</strong> Controllers consume ground-truth simulator poses and velocities. Sensor noise, latency, occlusion, and state estimation are absent, so the results reflect a best-case perception setting.</li>
+      <li><strong>No perception or sensor state estimation.</strong> Controllers consume ground-truth simulator poses and velocities. Sensor noise, latency, occlusion, and state estimation are absent, so the results reflect a best-case perception setting.</li>
       <li><strong>Limited vehicle set.</strong> The pursuer is always an ETK800, and the lead variants cover three models across a small speed sweep. Tire models, mass and geometry variation, and heavier or articulated leads are not represented.</li>
       <li><strong>Coarse success and damage metrics.</strong> Success is a binary threshold (final lead speed below 0.5 m/s) that ignores final heading and lane position. Damage is BeamNG's cumulative structural scalar, which is not physically calibrated and is not directly comparable across vehicle models; lead damage is recorded but not analyzed in depth.</li>
       <li><strong>Model and solver fidelity.</strong> The MPC recovery uses a linearized dynamic model fitted from ETK800 telemetry, without explicit tire-slip or load-transfer physics, so hard contact and post-impact dynamics fall outside its validity. The 40 ms solver budget at 20 Hz can also yield short-horizon or infeasible solves.</li>
