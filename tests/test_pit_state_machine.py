@@ -928,6 +928,119 @@ class TransitionTest(unittest.TestCase):
         predictor.update(0.05, 0.0, 0.0, math.radians(-179.0))
         self.assertLess(abs(predictor.rates[2]), math.radians(50.0))
 
+    def test_auto_side_selects_open_flank_from_lead_road_position(self):
+        lane = RecoveryLane(0.0, 0.0, math.pi / 2, half_width=2.8)
+        for lead_x, expected_side in ((-1.5, 1), (1.5, -1)):
+            with self.subTest(lead_x=lead_x, expected_side=expected_side):
+                config = PitConfig(
+                    side=-expected_side, side_mode="auto", chase_distance=15.0, entry_hold_time=0.1,
+                )
+                machine = PitStateMachine(config)
+                # Enter CHASE then LINE_UP with Lead offset to one side of the road.
+                lead = car(0.0, lead_x, 30.0)
+                staging_offset = (
+                    config.lineup_behind + config.contact_longitudinal + config.lineup_staging_clearance
+                )
+                pursuer = car(0.0, lead_x + expected_side * config.lineup_lateral, 30.0 - staging_offset)
+                machine.update(pursuer, lead, road_lane=lane)
+                self.assertEqual(machine.active_side, expected_side)
+                self.assertIs(machine.state, State.LINE_UP)
+                # Observe Lead briefly in staging, then hold aligned on the open flank into PIT.
+                for i in range(1, 12):
+                    t = 0.05 * i
+                    machine.update(
+                        car(t, lead_x + expected_side * config.lineup_lateral,
+                            30.0 + SPEED * t - staging_offset + 0.5),
+                        car(t, lead_x, 30.0 + SPEED * t),
+                        road_lane=lane,
+                    )
+                for i in range(12, 22):
+                    t = 0.05 * i
+                    l = car(t, lead_x, 30.0 + SPEED * t)
+                    p = car(
+                        t,
+                        lead_x + expected_side * config.lineup_lateral,
+                        30.0 + SPEED * t - config.lineup_behind,
+                    )
+                    machine.update(p, l, road_lane=lane)
+                self.assertIs(machine.state, State.PIT)
+                self.assertEqual(machine.active_side, expected_side)
+
+    def test_auto_side_waits_in_staging_while_weaving_then_commits_without_flip_flopping(self):
+        lane = RecoveryLane(0.0, 0.0, math.pi / 2, half_width=3.0)
+        config = PitConfig(
+            side=-1, side_mode="auto", chase_distance=25.0,
+            side_decision_window=1.0, side_weave_threshold=0.8,
+            side_weave_wait_timeout=1.2, side_commit_hold=2.5,
+        )
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "test weave entry")
+        # Lead snakes sinusoidally +/-1.1 m across the centerline with period 1.2 s.
+        def weaving_lead(t):
+            x = 1.1 * math.sin(2 * math.pi * t / 1.2)
+            vx = 1.1 * (2 * math.pi / 1.2) * math.cos(2 * math.pi * t / 1.2)
+            heading = math.atan2(SPEED, vx)
+            return VehicleState(t, x, SPEED * t, vx, SPEED, math.cos(heading), math.sin(heading))
+
+        # Before weave wait timeout elapses, even if pursuer is at staging geometry, stay in staging.
+        for i in range(1, 20):
+            t = 0.05 * i
+            l = weaving_lead(t)
+            p = car(t, l.x + machine.active_side * config.lineup_lateral,
+                    SPEED * t - config.lineup_behind - config.contact_longitudinal - 0.5)
+            machine.update(p, l, road_lane=lane)
+        self.assertTrue(machine.lead_weaving)
+        self.assertEqual(machine.lineup_phase, "rear-side staging")
+
+        # Goal should stay road-aligned (x close to lead.x + side*lat) rather than chasing lead.vx*t_pred.
+        goal_x, _ = machine.lineup_planner_goal(
+            car(0.95, 0.0, 0.0), weaving_lead(0.95),
+        )
+        lead_now = weaving_lead(0.95)
+        self.assertAlmostEqual(goal_x, lead_now.x + machine.active_side * config.lineup_lateral, delta=0.15)
+
+        # Past side_weave_wait_timeout, machine commits to one side and refuses to flip-flop during hold.
+        for i in range(20, 45):
+            t = 0.05 * i
+            l = weaving_lead(t)
+            p = car(t, l.x + machine.active_side * config.lineup_lateral,
+                    SPEED * t - config.lineup_behind - config.contact_longitudinal - 0.5)
+            machine.update(p, l, road_lane=lane)
+        sides_after_commit = []
+        for i in range(45, 80):
+            t = 0.05 * i
+            l = weaving_lead(t)
+            p = car(t, machine.active_side * config.lineup_lateral, SPEED * t - config.lineup_behind)
+            machine.update(p, l, road_lane=lane)
+            sides_after_commit.append(machine.active_side)
+        self.assertEqual(len(set(sides_after_commit)), 1)
+        self.assertIsNotNone(machine._side_commit_until)
+
+    def test_auto_side_rearms_staging_before_switching_when_committed_flank_blocked(self):
+        lane = RecoveryLane(0.0, 0.0, math.pi / 2, half_width=2.8)
+        config = PitConfig(
+            side=1, side_mode="auto", side_blocked_hold=0.3, side_commit_hold=3.0,
+        )
+        machine = PitStateMachine(config)
+        machine._go(State.LINE_UP, 0.0, "test blocked switch")
+        # Observe centered Lead through the initial staging window, then clear staging on +1.
+        for i in range(12):
+            t = 0.05 * i
+            p = car(t, config.lineup_lateral,
+                    SPEED * t - config.lineup_behind - config.contact_longitudinal - 0.5)
+            machine.update(p, car(t, 0.0, SPEED * t), road_lane=lane)
+        self.assertEqual(machine.active_side, 1)
+        self.assertEqual(machine.lineup_phase, "speed matching")
+
+        # Now Lead drifts far toward the right road edge (x = +1.5 m -> right flank at +3.9 > 2.8).
+        for i in range(12, 26):
+            t = 0.05 * i
+            l = car(t, 1.5, SPEED * t)
+            p = car(t, 1.5 + config.lineup_lateral, SPEED * t - config.lineup_behind)
+            machine.update(p, l, road_lane=lane)
+        self.assertEqual(machine.active_side, -1)
+        self.assertEqual(machine.lineup_phase, "rear-side staging")
+
 
 if __name__ == "__main__":
     unittest.main()

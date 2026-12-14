@@ -1,0 +1,13 @@
+# Automatically pit from the open road side (Lead right -> pit left, Lead left -> pit right),
+# taking time in rear-side staging before committing when Lead weaves across the middle.
+side: -1
+side_mode: auto
+side_decision_window: 2.0
+chase_distance: 20.0
+chase_reenter_hold: 1.5
+chase_handoff_min_speed: 6.0
+lineup_gap: 0.5
+max_closing_speed: 8.0
+lineup_lookahead_time: 0.75
+entry_hold_time: 0.4
+speed_tolerance: 1.5

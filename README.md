@@ -25,7 +25,7 @@ py -V:3.13 -m unittest discover -s tests -v    # offline tests, no simulator nee
 
 All tunable parameters are in `controller/configs/*.yaml`, with angles in degrees. `pit_trial.py` runs the simulator loop.
 
-The JV HW 1 trial config selects `pit_config: right_side`: approach behind and to the Lead's right, match speed beside its rear, then enter PIT. JV HW 2 remains on `left_side`.
+The JV HW 1 trial config selects `pit_config: right_side`: approach behind and to the Lead's right, match speed beside its rear, then enter PIT. JV HW 2 selects `pit_config: auto_side` (`side_mode: auto`), which picks Lead's open road flank from a rolling window (Lead left of road → pit right, Lead right of road → pit left) and waits in rear-side staging before committing to one side when Lead weaves across the center.
 
 Select the pursuer's recovery controller with `recovery_controller` in the scenario YAML under `Configs/`. `pd` is the default baseline and is implemented in [`controller/recovery.py`](controller/recovery.py).
 

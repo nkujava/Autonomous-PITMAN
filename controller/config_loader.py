@@ -19,10 +19,10 @@ ANGLE_FIELDS = frozenset({
     "stable_yaw_rate", "stable_heading_error", "spin_heading",
     "recover_throttle_yaw_rate",
 })
-
 # Fields that accept string values (not converted to numbers).
 STRING_FIELDS = frozenset({
     "lineup_controller",
+    "side_mode",
 })
 
 
