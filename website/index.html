@@ -121,6 +121,21 @@
       padding: 1px 5px;
       font-size: 14px;
     }
+    pre {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: inherit;
+    }
 
     .refs { padding-left: 20px; }
     .refs li { margin: 0 0 9px; }
@@ -177,6 +192,7 @@
       <a href="#experiments">Experimental Design</a>
       <a href="#results">Results</a>
       <a href="#reflection">Reflection</a>
+      <a href="#reproducibility">Reproducibility</a>
       <a href="#references">References</a>
     </nav>
   </header>
@@ -222,9 +238,6 @@
         <tr><td>Metrics / Batch</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
       </tbody>
     </table>
-
-    <h3>Reproducibility</h3>
-    <p><code>[PLACEHOLDER: command to run a trial]</code></p>
   </section>
 
   <section id="experiments">
@@ -258,10 +271,11 @@
     speed of 30 mph, 120 s per-trial timeout, and one repeat per condition. Control runs at 60 Hz
     simulation with a 20 Hz control interval.</p>
     <p><strong>Independent and dependent variables.</strong> Independent: line-up controller and
-    recovery controller. Dependent: PIT success, pursuer and lead structural damage, number of PIT
+    recovery controller. Dependent: PIT success, pursuer structural damage (the outcome reported in
+    the tables), lead structural damage (recorded but not tabulated), number of PIT
     attempts, settling time, and final lead speed.</p>
     <p><strong>Evaluation metrics.</strong> A trial succeeds when the lead's final speed falls below
-    0.5 m/s. We report success rate, mean damage with its min–max range, mean attempts, mean settling
+    0.5 m/s. We report success rate, mean pursuer damage with its min–max range, mean attempts, mean settling
     time, and mean final lead speed.</p>
 
     <h3>Experiment 2: Lead-Condition Sensitivity</h3>
@@ -317,8 +331,8 @@
         <tr>
           <th>Controller</th>
           <th class="num">Success</th>
-          <th class="num">Mean damage</th>
-          <th class="num">Damage range</th>
+          <th class="num">Mean pursuer damage</th>
+          <th class="num">Pursuer damage range</th>
           <th class="num">Attempts</th>
         </tr>
       </thead>
@@ -331,7 +345,7 @@
         <tr><td>MPC + PD</td><td class="num">0.0%</td><td class="num">17,155</td><td class="num">9,770–29,494</td><td class="num">1.0</td></tr>
       </tbody>
     </table>
-    <p class="table-note">Controller names are “line-up + recovery.” Damage is BeamNG’s total structural-damage score; ranges span the five lead conditions.</p>
+    <p class="table-note">Controller names are “line-up + recovery.” Damage is the pursuer’s (PIT vehicle) BeamNG structural-damage score; ranges span the five lead conditions. Lead damage is recorded separately but not tabulated here.</p>
 
     <table class="matrix">
       <caption>Table 2. PIT success by controller and lead vehicle (✓ success, ✗ failure).</caption>
@@ -361,8 +375,8 @@
         <tr>
           <th>Recovery</th>
           <th class="num">Success</th>
-          <th class="num">Mean damage</th>
-          <th class="num">Damage range</th>
+          <th class="num">Mean pursuer damage</th>
+          <th class="num">Pursuer damage range</th>
           <th class="num">Attempts</th>
           <th class="num">Settle (s)</th>
           <th class="num">Lead final (mph)</th>
@@ -380,7 +394,7 @@
         <tr>
           <th>Line-up</th>
           <th class="num">Success</th>
-          <th class="num">Mean damage</th>
+          <th class="num">Mean pursuer damage</th>
           <th class="num">Attempts</th>
           <th class="num">Settle (s)</th>
         </tr>
@@ -399,7 +413,7 @@
           <th>Lead condition</th>
           <th class="num">Speed (mph)</th>
           <th class="num">Success</th>
-          <th class="num">Mean damage</th>
+          <th class="num">Mean pursuer damage</th>
           <th class="num">Attempts</th>
         </tr>
       </thead>
@@ -419,7 +433,7 @@
           <th>Lead speed</th>
           <th class="num">n</th>
           <th class="num">Success</th>
-          <th class="num">Mean damage</th>
+          <th class="num">Mean pursuer damage</th>
         </tr>
       </thead>
       <tbody>
@@ -436,7 +450,7 @@
           <th>Lead model</th>
           <th class="num">n</th>
           <th class="num">Success</th>
-          <th class="num">Mean damage</th>
+          <th class="num">Mean pursuer damage</th>
         </tr>
       </thead>
       <tbody>
@@ -445,16 +459,17 @@
         <tr><td>Fullsize</td><td class="num">6</td><td class="num">66.7%</td><td class="num">10,121</td></tr>
       </tbody>
     </table>
+    <p class="table-note">Damage in Tables 3–7 is the pursuer’s structural-damage score, aggregated over all applicable runs.</p>
 
     <h3>Key Findings</h3>
     <ul>
-      <li><strong>Recovery controller dominates.</strong> MPC recovery reaches 86.7% success versus 33.3% for PD, with 5.7× lower mean damage (3,015 vs 17,317) and roughly twice the settling speed (3.3 s vs 7.6 s) (Table 3).</li>
-      <li><strong>PP + MPC is the best full stack.</strong> It succeeds in all five lead conditions and averages 3,513 damage; MPC + MPC has the lowest mean damage overall at 1,407 (Tables 1–2).</li>
+      <li><strong>Recovery controller dominates.</strong> MPC recovery reaches 86.7% success versus 33.3% for PD, with 5.7× lower mean pursuer damage (3,015 vs 17,317) and roughly twice the settling speed (3.3 s vs 7.6 s) (Table 3).</li>
+      <li><strong>PP + MPC is the best full stack.</strong> It succeeds in all five lead conditions and averages 3,513 pursuer damage; MPC + MPC has the lowest mean pursuer damage overall at 1,407 (Tables 1–2).</li>
       <li><strong>Stanley + MPC is the most efficient success path.</strong> Among the high-success pairings it needs the fewest attempts per trial (1.2 vs 1.6 for PP + MPC and MPC + MPC), reaching 80% success with less iteration. With a single miss (vivace_45), it is a promising target for fine-tuning and further optimization (Tables 1–2).</li>
       <li><strong>PD recovery is the binding constraint.</strong> No line-up controller lifts a PD pairing above 60% success, and MPC + PD fails every lead condition, regardless of how well the line-up is executed (Table 2).</li>
-      <li><strong>Line-up matters, but cannot compensate for weak recovery.</strong> Pure Pursuit, Stanley, and MPC line-ups all land in a 40–70% band, with Stanley yielding the lowest damage among them (8,584) (Table 4).</li>
-      <li><strong>Higher lead speed helps success but costs damage.</strong> Success climbs from 33.3% at 35 mph to 66.7% at 45–50 mph, while mean damage peaks at 50 mph (13,647) (Table 6).</li>
-      <li><strong>Lead-vehicle model shifts outcomes.</strong> Fullsize leads succeed most often (66.7%), Vivace least (50.0%), while Covet sits in between at 61.1% but with the highest mean damage (11,378) (Table 7).</li>
+      <li><strong>Line-up matters, but cannot compensate for weak recovery.</strong> Pure Pursuit, Stanley, and MPC line-ups all land in a 40–70% band, with Stanley yielding the lowest pursuer damage among them (8,584) (Table 4).</li>
+      <li><strong>Higher lead speed helps success but costs pursuer damage.</strong> Success climbs from 33.3% at 35 mph to 66.7% at 45–50 mph, while mean pursuer damage peaks at 50 mph (13,647) (Table 6).</li>
+      <li><strong>Lead-vehicle model shifts outcomes.</strong> Fullsize leads succeed most often (66.7%), Vivace least (50.0%), while Covet sits in between at 61.1% but with the highest mean pursuer damage (11,378) (Table 7).</li>
     </ul>
     <p class="table-note">Each condition was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically robust estimates.</p>
 
@@ -464,17 +479,57 @@
     <figure>Embedded demo video placeholder #2</figure>
 
     <h3>Limitations</h3>
-    <p><span class="ph">[PLACEHOLDER: e.g., sample size, single map/vehicle, no perception.]</span></p>
+    <p>Our evaluation is intentionally narrow and should be read as an initial feasibility study rather than a definitive benchmark.</p>
+    <ul>
+      <li><strong>Single run per condition.</strong> The full sweep is n = 1 per controller and lead condition (30 trials total). Each trial runs up to 90 s of simulated driving and takes roughly 30 to 60 s of wall-clock time in headless BeamNG.tech, including scenario load and reset. Repeating every condition enough times for statistical power (10+ per cell) would therefore turn the sweep into a multi-hour run, so we treat the group means as observed trends rather than statistically robust estimates and report no confidence intervals or significance tests.</li>
+      <li><strong>One route and environment.</strong> Every trial uses the same road, initial 30 m gap, left-side approach, and dry surface. Road curvature, friction variation, weather, traffic, and right-side PITs remain untested.</li>
+      <li><strong>No perception or estimation.</strong> Controllers consume ground-truth simulator poses and velocities. Sensor noise, latency, occlusion, and state estimation are absent, so the results reflect a best-case perception setting.</li>
+      <li><strong>Limited vehicle set.</strong> The pursuer is always an ETK800, and the lead variants cover three models across a small speed sweep. Tire models, mass and geometry variation, and heavier or articulated leads are not represented.</li>
+      <li><strong>Coarse success and damage metrics.</strong> Success is a binary threshold (final lead speed below 0.5 m/s) that ignores final heading and lane position. Damage is BeamNG's cumulative structural scalar, which is not physically calibrated and is not directly comparable across vehicle models; lead damage is recorded but not analyzed in depth.</li>
+      <li><strong>Model and solver fidelity.</strong> The MPC recovery uses a kinematic bicycle model without tire slip or load transfer, so hard contact and post-impact dynamics fall outside its validity. The 40 ms solver budget at 20 Hz can also yield short-horizon or infeasible solves.</li>
+      <li><strong>Simulation only.</strong> All results come from BeamNG.tech; there is no sim-to-real validation, hardware deployment, or learned policy. Soft-body non-determinism and single-process deadlocks also constrained how many trials we could run.</li>
+    </ul>
   </section>
 
   <section id="reflection">
     <h2>Reflection and Future Work</h2>
-    <p><span class="ph">[PLACEHOLDER: what worked, what was difficult, and next steps.]</span></p>
+    <p>The phased state machine made the problem tractable. Separating CHASE, LINE_UP, PIT, and RECOVER let us develop and debug each behavior in isolation, and then swap controllers at the two decision points without touching the rest of the pipeline. Treating the line-up controller and the recovery controller as independent factors turned the project into a clean 3×2 comparison and made the result easy to read: recovery quality dominates, with MPC reaching 86.7% success at 5.7× lower pursuer damage and roughly twice the settling speed of PD, while the line-up choice only shifts outcomes within a 40 to 70% band. Running trials headless in batch, with every tick and each trial's metrics written to CSV and JSON, also made the 30-trial sweep reproducible and easy to tabulate.</p>
+    <p>The hard parts were mostly at the seams. Tuning the line-up-to-contact handoff and the footprint and yaw thresholds so that contact happened consistently across three lead vehicles took far more iteration than any single controller. Keeping the MPC feasible at 20 Hz with a 40 ms budget forced speed-envelope fallbacks and short horizons. BeamNG.tech itself was fragile: a single long-lived process deadlocked after roughly 18 scenario reloads, so the sweep had to be chunked into fresh per-controller processes. Finally, the damage score is simulator-specific and uncalibrated, and with n = 1 per cell we can see trends but not statistical significance.</p>
+
+    <h3>Future Work</h3>
     <ul>
-      <li><span class="ph">[PLACEHOLDER: future work 1]</span></li>
-      <li><span class="ph">[PLACEHOLDER: future work 2]</span></li>
-      <li><span class="ph">[PLACEHOLDER: future work 3]</span></li>
+      <li><strong>Statistical power and coverage.</strong> Repeat every cell 10+ times and add maps, friction levels, road curvature, and right-side PITs, then report confidence intervals and run a proper factorial analysis.</li>
+      <li><strong>Perception in the loop.</strong> Replace ground-truth poses with camera or LiDAR estimation, inject sensor noise and latency, and study how PIT and recovery degrade, with an eye toward sim-to-real transfer.</li>
+      <li><strong>Higher-fidelity dynamics.</strong> Move from the kinematic bicycle model to a dynamic tire model with load transfer, or learn a residual dynamics model, so hard contact and post-impact motion stay inside the controller's validity.</li>
+      <li><strong>Contact-aware and adaptive PIT.</strong> Plan the PIT itself rather than firing on fixed thresholds, choosing the side, timing, and closing speed from the lead's speed and model, and supervise execution in closed loop.</li>
+      <li><strong>Reactive and calibrated evaluation.</strong> Make the lead an adversary that steers and brakes to resist, and calibrate the damage and success metrics against physical severity so results are comparable across vehicles and to real-world data.</li>
     </ul>
+  </section>
+
+  <section id="reproducibility">
+    <h2>Reproducibility</h2>
+    <p>All experiments run headless through the same batch harness. From the repository root:</p>
+    <pre><code># Install dependencies (Python 3.13, BeamNG.tech already installed)
+py -V:3.13 -m pip install -r requirements.txt
+
+# Single trial (add --gui to watch in the simulator window)
+py -V:3.13 Scripts/run_trials.py Configs/jv_hw_2_pit.yaml
+
+# Full 3x2 sweep: 6 controllers x 5 lead conditions
+py -V:3.13 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml
+
+# Useful flags: --limit 1  --repeats 10  --only-lead covet_45
+#   --only-controller pp_mpc  --beamng-home "C:\BeamNG.tech"</code></pre>
+    <p>Each run writes <code>results.csv</code>, <code>results.json</code>, and <code>summary.json</code>
+    under <code>artifacts/batches/&lt;config&gt;_&lt;timestamp&gt;/</code>; these files feed every table
+    in Results. A single long-lived process deadlocks after roughly 18 scenario reloads, so the reported
+    sweep was executed one controller per fresh process and then merged:</p>
+    <pre><code>foreach ($c in "pp_pd","stanley_pd","mpc_pd","pp_mpc","stanley_mpc","mpc_mpc") {
+    py -V:3.13 Scripts/run_batch.py Configs/batch_jv_hw_2.yaml --only-controller $c
+}</code></pre>
+    <p>Controller, lead, and recovery parameters live in <code>Configs/batch_jv_hw_2.yaml</code> and
+    <code>controller/configs/*.yaml</code>; the offline unit tests run without the simulator via
+    <code>py -V:3.13 -m unittest discover -s tests -v</code>.</p>
   </section>
 
   <section id="references">
@@ -483,11 +538,11 @@
       <li>BeamNG GmbH. <em>BeamNG.tech</em> (Version 0.39.4) [Computer software]. <a href="https://beamng.tech">https://beamng.tech</a></li>
       <li>BeamNG GmbH. <em>BeamNGpy</em> (Version 1.37) [Computer software]. <a href="https://github.com/BeamNG/BeamNGpy">https://github.com/BeamNG/BeamNGpy</a></li>
       <li>Coulter, R. C. (1992). <em>Implementation of the Pure Pursuit Path Tracking Algorithm</em> (Tech. Rep. CMU-RI-TR-92-01). Carnegie Mellon University, Robotics Institute.</li>
-      <li>Thrun, S., Montemerlo, M., Dahlkamp, H., et al. (2006). Stanley: The robot that won the DARPA Grand Challenge. <em>Journal of Field Robotics, 23</em>(9), 661–692.</li>
-      <li>Kong, J., Pfeiffer, M., Schildbach, G., &amp; Borrelli, F. (2015). Kinematic and dynamic vehicle models for autonomous driving control design. In <em>IEEE Intelligent Vehicles Symposium (IV)</em> (pp. 1094–1099).</li>
-      <li>Mayne, D. Q., Rawlings, J. B., Rao, C. V., &amp; Scokaert, P. O. M. (2000). Constrained model predictive control: Stability and optimality. <em>Automatica, 36</em>(6), 789–814.</li>
-      <li>Stellato, B., Banjac, G., Goulart, P., Bemporad, A., &amp; Boyd, S. (2020). OSQP: An operator splitting solver for quadratic programs. <em>Mathematical Programming Computation, 12</em>(4), 637–672.</li>
-      <li>Rajamani, R. (2011). <em>Vehicle Dynamics and Control</em> (2nd ed.). Springer.</li>
+      <li>Thrun, S., Montemerlo, M., Dahlkamp, H., et al. (2006). Stanley: The robot that won the DARPA Grand Challenge. <em>Journal of Field Robotics, 23</em>(9), 661–692. <a href="https://doi.org/10.1002/rob.20147">https://doi.org/10.1002/rob.20147</a></li>
+      <li>Kong, J., Pfeiffer, M., Schildbach, G., &amp; Borrelli, F. (2015). Kinematic and dynamic vehicle models for autonomous driving control design. In <em>IEEE Intelligent Vehicles Symposium (IV)</em> (pp. 1094–1099). <a href="https://doi.org/10.1109/IVS.2015.7225830">https://doi.org/10.1109/IVS.2015.7225830</a></li>
+      <li>Mayne, D. Q., Rawlings, J. B., Rao, C. V., &amp; Scokaert, P. O. M. (2000). Constrained model predictive control: Stability and optimality. <em>Automatica, 36</em>(6), 789–814. <a href="https://doi.org/10.1016/S0005-1098(99)00214-9">https://doi.org/10.1016/S0005-1098(99)00214-9</a></li>
+      <li>Stellato, B., Banjac, G., Goulart, P., Bemporad, A., &amp; Boyd, S. (2020). OSQP: An operator splitting solver for quadratic programs. <em>Mathematical Programming Computation, 12</em>(4), 637–672. <a href="https://doi.org/10.1007/s12532-020-00179-2">https://doi.org/10.1007/s12532-020-00179-2</a></li>
+      <li>Rajamani, R. (2012). <em>Vehicle Dynamics and Control</em> (2nd ed.). Springer. <a href="https://doi.org/10.1007/978-1-4614-1433-9">https://doi.org/10.1007/978-1-4614-1433-9</a></li>
       <li>Åström, K. J., &amp; Hägglund, T. (1995). <em>PID Controllers: Theory, Design, and Tuning</em> (2nd ed.). Instrument Society of America.</li>
     </ol>
   </section>
