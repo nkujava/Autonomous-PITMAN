@@ -4,6 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Autonomous-PITMAN: CS 580 Final Project</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {
+      delimiters: [
+        {left: '$$', right: '$$', display: true},
+        {left: '$', right: '$', display: false}
+      ],
+      throwOnError: false
+    });"></script>
   <style>
     :root {
       --text: #1c1f24;
@@ -22,7 +32,7 @@
       font-size: 16.5px;
       line-height: 1.65;
     }
-    .page { max-width: 820px; margin: 0 auto; padding: 0 22px; }
+    .page { max-width: 860px; margin: 0 auto; padding: 0 22px; }
 
     header {
       position: sticky;
@@ -30,55 +40,80 @@
       z-index: 10;
       background: #fff;
       border-bottom: 1px solid var(--line);
-      padding: 20px 0 14px;
+      padding: 18px 0 12px;
     }
     h1 {
       font-size: 30px;
       line-height: 1.2;
-      margin: 0 0 6px;
+      margin: 0 0 4px;
       letter-spacing: -0.01em;
     }
-    .subtitle { color: var(--muted); margin: 0; font-size: 15px; }
-    nav { margin-top: 18px; }
+    .subtitle { color: var(--muted); margin: 0; font-size: 14.5px; }
+    .hero-links {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--accent); }
+    nav { margin-top: 12px; }
     nav a {
       color: var(--muted);
       text-decoration: none;
-      font-size: 14.5px;
-      margin-right: 18px;
+      font-size: 14px;
+      margin-right: 16px;
       border-bottom: 1px solid transparent;
       padding-bottom: 2px;
     }
     nav a:hover { color: var(--accent); border-bottom-color: var(--accent); }
     nav a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 
-    section { padding: 38px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 130px; }
+    section { padding: 36px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 155px; }
     h2 {
       font-size: 22px;
       margin: 0 0 12px;
       letter-spacing: -0.01em;
     }
-    h3 { font-size: 16.5px; margin: 26px 0 8px; }
+    h3 { font-size: 16.5px; margin: 24px 0 8px; }
     p { margin: 0 0 14px; }
     a { color: var(--accent); }
 
-    .ph {
+    .eq-box {
       background: var(--soft);
-      border: 1px dashed #cdd2d9;
-      border-radius: 4px;
-      padding: 1px 6px;
-      color: #444a53;
-      font-size: 0.94em;
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent);
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin: 12px 0 16px;
+      overflow-x: auto;
+    }
+    .eq-note {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 6px 0 0;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
       margin: 16px 0 20px;
-      font-size: 15px;
+      font-size: 14.5px;
     }
     th, td {
       text-align: left;
-      padding: 9px 12px;
+      padding: 8px 11px;
       border: 1px solid var(--line);
       vertical-align: top;
     }
@@ -99,35 +134,56 @@
     .matrix .no { color: #c62828; }
     .table-note { font-size: 13.5px; color: var(--muted); margin: -6px 0 14px; }
 
-    ul { margin: 10px 0 16px; padding-left: 22px; }
-    li { margin: 5px 0; }
+    ul, ol.steps { margin: 10px 0 16px; padding-left: 22px; }
+    li { margin: 6px 0; }
 
     figure {
       margin: 18px 0;
       border: 1px solid var(--line);
       border-radius: 6px;
-      background: var(--soft);
-      color: var(--muted);
+      background: #fff;
+      padding: 12px;
       text-align: center;
-      padding: 46px 16px;
-      font-size: 14px;
     }
-    figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
+    figure img, figure svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      border-radius: 4px;
+    }
+    figcaption {
+      margin-top: 10px;
+      font-size: 13.5px;
+      color: var(--muted);
+      text-align: left;
+      line-height: 1.5;
+    }
 
+    pre {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
     code {
       background: var(--soft);
       border: 1px solid var(--line);
       border-radius: 4px;
       padding: 1px 5px;
-      font-size: 14px;
+      font-size: 13.8px;
     }
+    pre code { background: none; border: none; padding: 0; }
 
     .refs { padding-left: 20px; }
     .refs li { margin: 0 0 9px; }
     .refs a { word-break: break-word; }
 
     footer {
-      padding: 12px 0 18px;
+      padding: 14px 0 22px;
       color: var(--muted);
       font-size: 12.5px;
       line-height: 1.4;
@@ -151,7 +207,7 @@
     .footer-grid ul { list-style: none; margin: 0; padding: 0; }
     .footer-grid li { margin: 1px 0; }
     .footer-bottom {
-      margin: 8px 0 0;
+      margin: 10px 0 0;
       padding-top: 8px;
       border-top: 1px solid var(--line);
       font-size: 12px;
@@ -159,7 +215,7 @@
 
     @media (max-width: 640px) {
       h1 { font-size: 25px; }
-      nav a { display: inline-block; margin: 0 14px 6px 0; }
+      nav a { display: inline-block; margin: 0 12px 6px 0; }
     }
   </style>
 </head>
@@ -169,7 +225,16 @@
 
   <header>
     <h1>Autonomous-PITMAN</h1>
-    <p class="subtitle">CS 580 Final Project</p>
+    <p class="subtitle">
+      Autonomous PIT Maneuver Execution and Post-Impact Recovery in BeamNG.tech &middot;
+      Edison Xie, Nate Kujava, Sashvath Karthik &middot; CS 580 (Spring 2026), UW–Madison
+    </p>
+    <div class="hero-links">
+      <a class="pill" href="https://github.com/nkujava/Autonomous-PITMAN">Code (GitHub)</a>
+      <a class="pill" href="#demo">Live Demo Replay</a>
+      <a class="pill" href="#approach">Method &amp; Equations</a>
+      <a class="pill" href="#results">Batch Results (n = 30)</a>
+    </div>
     <nav>
       <a href="#overview">Overview</a>
       <a href="#approach">Technical Approach</a>
@@ -183,48 +248,192 @@
 
   <section id="overview">
     <h2>Overview (Abstract)</h2>
-    <p><span class="ph">[PLACEHOLDER: one-paragraph summary of goals, motivation, and outcomes.]</span></p>
-    <p><span class="ph">[PLACEHOLDER: optional second paragraph on scope, covering simulator, vehicles, and controller comparison.]</span></p>
+    <p>
+      Executing a Precision Immobilization Technique (PIT) maneuver autonomously requires both
+      close-quarters trajectory alignment and rapid post-collision stabilization—standard lane-following
+      controllers break down once impact induces large yaw rates and tire slip. We present
+      <strong>Autonomous-PITMAN</strong>, a hybrid finite-state framework in the <strong>BeamNG.tech</strong>
+      soft-body physics simulator that executes the complete pursuit sequence: closing from highway distance,
+      staging onto the suspect's rear-quarter flank, steering into contact to induce a spin, and recovering
+      safely within the road corridor before either re-engaging or halting. Across a 30-trial factorial
+      evaluation (3 line-up controllers &times; 2 recovery controllers &times; 5 lead-vehicle conditions),
+      replacing reactive Proportional-Derivative (PD) recovery with a speed-scheduled <strong>6-state Linear Model
+      Predictive Controller (MPC)</strong> increases overall PIT success from <strong>33.3% to 86.7%</strong>,
+      cuts mean pursuer structural damage by <strong>5.7&times;</strong> (17,317 to 3,015), and halves settling time
+      (7.63&nbsp;s to 3.33&nbsp;s), with Pure Pursuit + MPC reaching <strong>100%</strong> success across all tested conditions.
+    </p>
+
+    <figure id="demo">
+      <img src="./assets/pit_planner_birdseye.gif"
+           alt="Bird's-eye BeamNG replay showing 20 Hz candidate rollouts during LINE UP, steer-in PIT contact, and MPC lane-center recovery." />
+      <figcaption>
+        <strong>Full-Stack Bird's-Eye Replay (BeamNG Telemetry, 85+ mph Approach):</strong>
+        During <code>LINE UP</code>, the 20&nbsp;Hz sampling planner evaluates 9 candidate 2.0&nbsp;s rollouts (gray) toward the predicted rear flank (green star) and feeds the lowest-cost path (cyan) to Linear MPC. After <code>PIT</code> spins the target past 60&deg;, <code>RECOVER</code> tracks the road centerline (green dashed) to damp yaw inside the usable road edges.
+      </figcaption>
+    </figure>
   </section>
 
   <section id="approach">
     <h2>Technical Approach</h2>
-    <p><span class="ph">[PLACEHOLDER: methods and algorithms, referencing at least two course topics
-    (kinematics, control, planning, estimation).]</span></p>
+    <p>
+      Autonomous-PITMAN separates long-range pursuit, precision flank staging, high-authority contact, and post-impact
+      stabilization across five discrete states:
+      <code>CHASE &rarr; LINE_UP &rarr; PIT &rarr; RECOVER &rarr; (LINE_UP | STOP)</code>.
+      The pipeline integrates four core robotics concepts from the course: <strong>vehicle kinematics</strong>,
+      <strong>sampling-based motion planning</strong>, <strong>optimal and geometric control</strong>, and
+      <strong>state estimation with filtered predictive safety bounds</strong>.
+    </p>
 
-    <h3>System Pipeline</h3>
-    <p><span class="ph">[PLACEHOLDER: CHASE → LINE_UP → PIT → RECOVER → (LINE_UP | STOP).]</span></p>
+    <figure>
+      <svg viewBox="0 0 820 185" xmlns="http://www.w3.org/2000/svg" aria-label="Finite state machine architecture">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+          </marker>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2f6feb" />
+          </marker>
+        </defs>
+        <rect x="14" y="54" width="122" height="58" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>
+        <text x="75" y="79" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1e293b">CHASE</text>
+        <text x="75" y="97" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#475569">BeamNG AI (&gt; d_chase)</text>
 
-    <h3>Algorithms &amp; Course Topics</h3>
-    <ul>
-      <li><span class="ph">[PLACEHOLDER: kinematics]</span></li>
-      <li><span class="ph">[PLACEHOLDER: control]</span></li>
-      <li><span class="ph">[PLACEHOLDER: planning]</span></li>
-      <li><span class="ph">[PLACEHOLDER: estimation]</span></li>
-    </ul>
+        <rect x="184" y="44" width="160" height="78" rx="8" fill="#eff6ff" stroke="#2f6feb" stroke-width="1.8"/>
+        <text x="264" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">LINE_UP</text>
+        <text x="264" y="85" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#1e40af">20 Hz Horizon Planner +</text>
+        <text x="264" y="100" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#1e40af">PP / Stanley / MPC</text>
 
-    <figure>Figure placeholder: system / state-machine diagram</figure>
+        <rect x="392" y="54" width="126" height="58" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+        <text x="455" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#b91c1c">PIT</text>
+        <text x="455" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#991b1b">Steer-in + Throttle Ramp</text>
+
+        <rect x="566" y="44" width="142" height="78" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+        <text x="637" y="68" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#047857">RECOVER</text>
+        <text x="637" y="85" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#065f46">6-State Linear MPC</text>
+        <text x="637" y="100" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#065f46">or PD + Lane Guard</text>
+
+        <rect x="742" y="54" width="64" height="58" rx="8" fill="#f8fafc" stroke="#334155" stroke-width="1.6"/>
+        <text x="774" y="80" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#0f172a">STOP</text>
+        <text x="774" y="96" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#475569">Lead 0 m/s</text>
+
+        <line x1="136" y1="83" x2="180" y2="83" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+        <line x1="344" y1="83" x2="388" y2="83" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+        <line x1="518" y1="83" x2="562" y2="83" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+        <line x1="708" y1="83" x2="738" y2="83" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+
+        <!-- Feedback loops -->
+        <path d="M 637 122 L 637 154 L 264 154 L 264 126" fill="none" stroke="#2f6feb" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-blue)"/>
+        <text x="450" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" fill="#2f6feb" font-weight="600">Stable inside lane &amp; Lead still driving &rarr; re-engage LINE_UP</text>
+
+        <path d="M 264 44 L 264 18 L 637 18 L 637 40" fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+        <text x="450" y="13" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" fill="#475569">LINE_UP predicted slip/yaw limit exceeded &rarr; safety abort to RECOVER</text>
+      </svg>
+      <figcaption>
+        <strong>Figure 1. Hybrid State Machine Architecture.</strong> BeamNG chase AI closes large gaps in <code>CHASE</code>;
+        all close alignment (<code>LINE_UP</code>), rear-quarter impulse (<code>PIT</code>), and stabilization (<code>RECOVER</code>) execute inside our 20&nbsp;Hz closed-loop Python stack.
+      </figcaption>
+    </figure>
+
+    <ol class="steps">
+      <li>
+        <strong>Lead-Frame Kinematics &amp; Dynamic Flank Selection:</strong>
+        Using the pursuer state $(x, y, \psi, v_\parallel, v_\perp)$ and lead pose $(x_L, y_L, \psi_L)$, the pursuer's relative coordinates in the lead body frame and the target flank goal $(x_g, y_g)$ on side $d \in \{-1, +1\}$ are:
+        <div class="eq-box">
+          $$e_\parallel = \Delta x \cos\psi_L + \Delta y \sin\psi_L, \quad e_\perp = \Delta x \sin\psi_L - \Delta y \cos\psi_L$$
+          $$\begin{bmatrix} x_g \\ y_g \end{bmatrix} = \begin{bmatrix} x_L \\ y_L \end{bmatrix} - b_{\mathrm{rear}}\begin{bmatrix}\cos\psi_L \\ \sin\psi_L\end{bmatrix} + d\, l_{\mathrm{lat}}\begin{bmatrix}\sin\psi_L \\ -\cos\psi_L\end{bmatrix}$$
+          <p class="eq-note">where $b_{\mathrm{rear}}$ places the pursuer front bumper beside the lead rear axle, $l_{\mathrm{lat}}$ leaves a clearance gap, and auto-side mode switches $d$ when a 0.75&nbsp;m wider road corridor exists and anti-weave hold expires.</p>
+        </div>
+      </li>
+
+      <li>
+        <strong>Sampling-Based Motion Planning (20&nbsp;Hz Receding Horizon):</strong>
+        When tracking MPC paths during <code>LINE_UP</code>, <code>RecedingHorizonPlanner</code> first checks forward-velocity feasibility and a dynamic lateral-speed recoverability bound before rolling out 9 candidate constant-curvature trajectories over $N_p = 40$ steps ($\Delta t = 0.05\text{ s}$, $2.0\text{ s}$ horizon):
+        <div class="eq-box">
+          $$|v_\perp| \le \max\!\bigl(0.25,\; 0.15\,v_\parallel\bigr), \qquad J_{\mathrm{plan}} = \| \mathbf{p}(T_h) - \mathbf{g} \|_2 + 2.0\,|e_{\psi, T_h}| + \sum_{k} \bigl(0.05\,|\dot{\kappa}_k| + 0.02\,v_k^2 |\kappa_k|\bigr)$$
+          <p class="eq-note">where candidates vary time-to-goal scale $\in \{0.8, 1.0, 1.2\}$ and brake factor $\in \{0.55, 0.75, 1.0\}$ under curvature-rate ($\dot{\kappa}$) and lateral acceleration ($v^2|\kappa| \le a_{y,\max}$) constraints.</p>
+        </div>
+      </li>
+
+      <li>
+        <strong>Geometric vs. Optimal Control in <code>LINE_UP</code>:</strong>
+        We benchmark three steering laws driving the flank offset $y^\star = d\,l_{\mathrm{lat}}$ once aligned within staging limits:
+        <div class="eq-box">
+          $$\delta_{\mathrm{PP}} = \mathrm{clip}\!\left(-g_\delta \operatorname{atan2}\!\left(h_x \Delta y_{\mathrm{aim}} - h_y \Delta x_{\mathrm{aim}},\; h_x \Delta x_{\mathrm{aim}} + h_y \Delta y_{\mathrm{aim}}\right),\; -\delta_{\max},\; \delta_{\max}\right)$$
+          $$\delta_{\mathrm{Stanley}} = -\mathrm{clip}\!\left(e_\psi + \operatorname{atan2}(k_e e_y,\, v) + \operatorname{atan2}(L \kappa_L,\, 1),\; -\delta_{\max},\; \delta_{\max}\right)$$
+          <p class="eq-note">Pure Pursuit steers toward a speed-scaled lookahead point along the offset line; Stanley eliminates cross-track error $e_y = e_\perp - d\,l_{\mathrm{lat}}$ with speed-adaptive gain and lead-curvature feedforward ($L = 2.8\text{ m}$).</p>
+        </div>
+      </li>
+
+      <li>
+        <strong>6-State Speed-Scheduled Linear MPC (Used in <code>LINE_UP</code> &amp; <code>RECOVER</code>):</strong>
+        To bridge both path tracking and post-impact lane stabilization, <code>MPCRecoveryController</code> solves a constrained quadratic program over a $N = 20$-step ($1.0\text{ s}$) horizon at 20&nbsp;Hz via <strong>OSQP</strong>, with system matrices $(A(v), B(v))$ relinearized every $2\text{ m/s}$ from BeamNG ETK&nbsp;800 step-response fits across $10.3\text{–}29.9\text{ m/s}$:
+        <div class="eq-box">
+          $$\mathbf{z}_{k+1} = A(v)\,\mathbf{z}_k + B(v)\,\mathbf{u}_k, \qquad \mathbf{z}_k = \begin{bmatrix} e_y & e_\psi & v_\perp & r & e_v & \delta_{k-1} \end{bmatrix}^\top, \qquad \mathbf{u}_k = \begin{bmatrix}\delta_k \\ a_k\end{bmatrix}$$
+          $$\min_{\mathbf{u},\, s \ge 0} \sum_{k=0}^{N-1} \Bigl(\|\mathbf{z}_{k+1} - \mathbf{z}_{k+1}^\star\|_Q^2 + \|\mathbf{u}_k\|_R^2 + \|\mathbf{u}_k - \mathbf{u}_{k-1}\|_S^2 + 80\,s_k^2 + 200\,s_k\Bigr)$$
+          $$\text{s.t.}\quad |\delta_k - \delta_{k-1}| \le \Delta\delta_{\max}, \quad l_k - s_k \le e_{y, k+1} \le u_k + s_k, \quad s_k \ge 0$$
+          <p class="eq-note">where $\delta_{k-1}$ captures steering actuator lag, slack $s_k$ enforces soft road boundaries queried from BeamNG, $Q$ penalizes cross-track/heading/lateral-slip/yaw-rate/speed errors, and <code>RECOVER</code> switches reference $\mathbf{z}^\star$ to the road centerline while suppressing throttle whenever $|\beta| &gt; 4^\circ$ or outside stability thresholds.</p>
+        </div>
+      </li>
+
+      <li>
+        <strong><code>PIT</code> Execution &amp; Estimation-Based Safety Abort (20&nbsp;Hz State Predictor):</strong>
+        Once speed ($\pm 0.5\text{ m/s}$), rear-axle longitudinal offset ($\pm 0.75\text{ m}$), lateral gap ($\pm 0.6\text{ m}$), and heading ($\pm 12^\circ$) hold for $0.2\text{ s}$, <code>PIT</code> steers deep into the flank ($0.4\text{ m}$ offset, $3.0\text{ m}$ lookahead, $\delta_{\max}=0.9$) and ramps throttle ($0.7 \to 1.0$). Low-pass filtered finite-difference rate estimation forecasts yaw rate, sideslip, and heading error $\tau = 0.2\text{ s}$ ahead:
+        <div class="eq-box">
+          $$\hat{\phi}(t + \tau) = \phi(t) + \tau\,\dot{\phi}_{\mathrm{LP}}(t), \qquad \dot{\phi}_{\mathrm{LP}, k} = 0.3\,\frac{\phi_k - \phi_{k-1}}{\Delta t} + 0.7\,\dot{\phi}_{\mathrm{LP}, k-1}$$
+          <p class="eq-note">The push exits to <code>RECOVER</code> if the lead rotates $|\psi_L - \psi_{\mathrm{road}}| &gt; 60^\circ$, the predictor exceeds $(80^\circ/\text{s},\, 12^\circ\text{ slip},\, 35^\circ\text{ heading})$, or the $5.0\text{ s}$ timeout triggers. In baseline PD recovery, steering obeys $\delta_{\mathrm{PD}} = \mathrm{clip}(k_\psi e_\psi + k_r r - k_y e_y - k_{\mathrm{edge}} \cdot \operatorname{sgn}(e_y),\, -\delta_{\max}, \delta_{\max})$.</p>
+        </div>
+      </li>
+    </ol>
   </section>
 
   <section id="implementation">
     <h2>Implementation Details</h2>
-    <p><span class="ph">[PLACEHOLDER: system design, environment setup, module structure, and key
-    engineering decisions; include enough detail for reproducibility.]</span></p>
+    <p>
+      The codebase is modular, separating pure-Python control logic (unit-tested headless without the simulator)
+      from BeamNG orchestration. Deterministic stepping runs physics at <strong>60&nbsp;Hz</strong> and polls state /
+      applies controls every 3 steps (<strong>20&nbsp;Hz</strong>, $\Delta t = 0.05\text{ s}$). Road lane centerlines and
+      usable half-widths are queried at 2&nbsp;Hz via a single batched Lua call covering both Pursuer and Lead,
+      allowing dynamic side selection and boundary slack constraints to adapt across highway curves.
+    </p>
 
     <table>
+      <caption>System architecture and module breakdown.</caption>
       <thead>
-        <tr><th>Component</th><th>Description</th></tr>
+        <tr><th>Component</th><th>Module / Details</th></tr>
       </thead>
       <tbody>
-        <tr><td>Simulator</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
-        <tr><td>Controller</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
-        <tr><td>Planner / MPC</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
-        <tr><td>Metrics / Batch</td><td><span class="ph">[PLACEHOLDER]</span></td></tr>
+        <tr>
+          <td>Simulator &amp; Vehicle Setup</td>
+          <td>BeamNG.tech <code>0.39.4</code> + BeamNGpy <code>1.37</code> on Johnson Valley (<code>jv_hw_2</code>, <code>jv_hw_1</code>). Pursuer: police <code>etk800</code> (4.67&nbsp;&times;&nbsp;2.02&nbsp;m); Leads: <code>covet</code>, <code>vivace</code>, <code>fullsize</code>.</td>
+        </tr>
+        <tr>
+          <td>FSM &amp; Config System</td>
+          <td><code>controller/pit_state_machine.py</code> + <code>controller/config_loader.py</code> loading YAML presets (<code>default</code>, <code>left_side</code>, <code>right_side</code>, <code>auto_side</code>) and scaling offsets automatically from vehicle bounding boxes via <code>PitConfig.for_vehicles()</code>.</td>
+        </tr>
+        <tr>
+          <td>Planners &amp; Line-Up Trackers</td>
+          <td><code>controller/planner.py</code> (2.0&nbsp;s receding-horizon rollout), <code>controller/stanley.py</code>, pure pursuit, and <code>MPCMode.PATH_TRACKING</code> in <code>controller/mpc_recovery.py</code>.</td>
+        </tr>
+        <tr>
+          <td>Recovery &amp; SysID</td>
+          <td><code>controller/recovery.py</code> (PD + cross-track/boundary gain boost) and <code>controller/mpc_recovery.py</code> (6-state OSQP MPC with ETK&nbsp;800 steering-lag fits identified across 6 speed knots from 10.3 to 29.9&nbsp;m/s on <code>tech_ground</code>).</td>
+        </tr>
+        <tr>
+          <td>Telemetry &amp; Batch Runner</td>
+          <td><code>controller/pit_trial.py</code>, <code>controller/metrics.py</code> (CSV/JSONL/console sinks), and <code>Scripts/run_batch.py</code> sweeping controller &times; lead matrices in a single headless BeamNG session; 159 automated unit tests in <code>tests/</code>.</td>
+        </tr>
       </tbody>
     </table>
 
     <h3>Reproducibility</h3>
-    <p><code>[PLACEHOLDER: command to run a trial]</code></p>
+    <pre><code># 1. Run headless unit &amp; integration suite (159 tests, no BeamNG required)
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+
+# 2. Run a single PIT trial (configurable via Configs/*.yaml)
+.\.venv\Scripts\python.exe Scripts\run_trials.py Configs\jv_hw_2_pit.yaml
+
+# 3. Reproduce the 30-trial factorial controller x lead-variant batch sweep
+.\.venv\Scripts\python.exe Scripts\run_batch.py Configs\batch_jv_hw_2.yaml</code></pre>
   </section>
 
   <section id="experiments">
@@ -236,7 +445,7 @@
     <p><strong>Hypothesis.</strong> A predictive recovery controller (MPC) will complete more PITs,
     cause less damage, and settle faster than a reactive PD controller, and the best line-up controller
     will pair with MPC recovery.</p>
-    <p><strong>Design.</strong> A 3 × 2 full factorial crosses three line-up controllers with two
+    <p><strong>Design.</strong> A 3 &times; 2 full factorial crosses three line-up controllers with two
     recovery controllers at a single reference lead condition (Covet at 45 mph). Each of the six
     pairings is run once, all on the same map and route with a left-side PIT.</p>
 
@@ -248,7 +457,7 @@
       <tbody>
         <tr><td>Line-up controller</td><td>Pure Pursuit, Stanley, MPC</td></tr>
         <tr><td>Recovery controller</td><td>PD, MPC</td></tr>
-        <tr><td>Controller pairings</td><td>3 × 2 = 6</td></tr>
+        <tr><td>Controller pairings</td><td>3 &times; 2 = 6</td></tr>
         <tr><td>Reference lead</td><td>Covet at 45 mph</td></tr>
         <tr><td>Trials per pairing</td><td>1</td></tr>
       </tbody>
@@ -261,7 +470,7 @@
     recovery controller. Dependent: PIT success, pursuer and lead structural damage, number of PIT
     attempts, settling time, and final lead speed.</p>
     <p><strong>Evaluation metrics.</strong> A trial succeeds when the lead's final speed falls below
-    0.5 m/s. We report success rate, mean damage with its min–max range, mean attempts, mean settling
+    0.5 m/s. We report success rate, mean damage with its min&ndash;max range, mean attempts, mean settling
     time, and mean final lead speed.</p>
 
     <h3>Experiment 2: Lead-Condition Sensitivity</h3>
@@ -301,15 +510,29 @@
     <p><strong>Independent and dependent variables.</strong> Independent: lead speed and lead model.
     Dependent: the same outcome metrics as Experiment 1, grouped by speed and by model.</p>
     <p><strong>Design note.</strong> Because speed and model share the Covet/45 reference, each is
-    tested one factor at a time and the speed × model interaction is not identifiable; a full 3 × 3
+    tested one factor at a time and the speed &times; model interaction is not identifiable; a full 3 &times; 3
     grid (54 trials) would resolve it. With one trial per cell, effects are reported as trends and
     should be repeated for statistical confidence.</p>
   </section>
 
   <section id="results">
     <h2>Results and Discussion</h2>
-    <p><span class="ph">[PLACEHOLDER: quantitative and qualitative results, interpretation,
-    limitations, relation to goals.]</span></p>
+    <p>
+      Across all 30 factorial trials and dedicated post-PIT telemetry runs, the recovery controller—not
+      the line-up tracker—governs both success rate and structural preservation. When post-impact stabilization
+      breaks down under reactive PD, minor residual yaw grows into lane departure or secondary collisions
+      that end the pursuit before follow-up passes can succeed.
+    </p>
+
+    <figure>
+      <img src="./assets/batch_sweep_results.png"
+           alt="Bar charts comparing PIT success rate and BeamNG structural damage across all six controller pairings." />
+      <figcaption>
+        <strong>Figure 2. 30-Trial Factorial Summary.</strong> MPC recovery (blue) achieves 80–100% success
+        across all line-up trackers while holding mean structural damage to 1,407–4,125; PD recovery (red)
+        drops to 0–60% with 13,043–21,753 mean damage.
+      </figcaption>
+    </figure>
 
     <table>
       <caption>Table 1. Per-controller aggregate (n = 5 per controller).</caption>
@@ -323,18 +546,18 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td>PP + MPC</td><td class="num">100.0%</td><td class="num">3,513</td><td class="num">3,155–4,846</td><td class="num">1.6</td></tr>
-        <tr><td>Stanley + MPC</td><td class="num">80.0%</td><td class="num">4,125</td><td class="num">89–10,325</td><td class="num">1.2</td></tr>
-        <tr><td>MPC + MPC</td><td class="num">80.0%</td><td class="num">1,407</td><td class="num">23–3,286</td><td class="num">1.6</td></tr>
-        <tr><td>Stanley + PD</td><td class="num">60.0%</td><td class="num">13,043</td><td class="num">111–27,855</td><td class="num">1.0</td></tr>
-        <tr><td>PP + PD</td><td class="num">40.0%</td><td class="num">21,753</td><td class="num">3,426–44,644</td><td class="num">1.0</td></tr>
-        <tr><td>MPC + PD</td><td class="num">0.0%</td><td class="num">17,155</td><td class="num">9,770–29,494</td><td class="num">1.0</td></tr>
+        <tr><td>PP + MPC</td><td class="num">100.0%</td><td class="num">3,513</td><td class="num">3,155&ndash;4,846</td><td class="num">1.6</td></tr>
+        <tr><td>Stanley + MPC</td><td class="num">80.0%</td><td class="num">4,125</td><td class="num">89&ndash;10,325</td><td class="num">1.2</td></tr>
+        <tr><td>MPC + MPC</td><td class="num">80.0%</td><td class="num">1,407</td><td class="num">23&ndash;3,286</td><td class="num">1.6</td></tr>
+        <tr><td>Stanley + PD</td><td class="num">60.0%</td><td class="num">13,043</td><td class="num">111&ndash;27,855</td><td class="num">1.0</td></tr>
+        <tr><td>PP + PD</td><td class="num">40.0%</td><td class="num">21,753</td><td class="num">3,426&ndash;44,644</td><td class="num">1.0</td></tr>
+        <tr><td>MPC + PD</td><td class="num">0.0%</td><td class="num">17,155</td><td class="num">9,770&ndash;29,494</td><td class="num">1.0</td></tr>
       </tbody>
     </table>
-    <p class="table-note">Controller names are “line-up + recovery.” Damage is BeamNG’s total structural-damage score; ranges span the five lead conditions.</p>
+    <p class="table-note">Controller names are &ldquo;line-up + recovery.&rdquo; Damage is BeamNG&rsquo;s total structural-damage score; ranges span the five lead conditions.</p>
 
     <table class="matrix">
-      <caption>Table 2. PIT success by controller and lead vehicle (✓ success, ✗ failure).</caption>
+      <caption>Table 2. PIT success by controller and lead vehicle (&check; success, &cross; failure).</caption>
       <thead>
         <tr>
           <th>Controller</th>
@@ -346,12 +569,12 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td>PP + MPC</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-        <tr><td>Stanley + MPC</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="yes">✓</td></tr>
-        <tr><td>MPC + MPC</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td></tr>
-        <tr><td>Stanley + PD</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td></tr>
-        <tr><td>PP + PD</td><td class="no">✗</td><td class="yes">✓</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td></tr>
-        <tr><td>MPC + PD</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td></tr>
+        <tr><td>PP + MPC</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td></tr>
+        <tr><td>Stanley + MPC</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="no">&cross;</td><td class="yes">&check;</td></tr>
+        <tr><td>MPC + MPC</td><td class="no">&cross;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td></tr>
+        <tr><td>Stanley + PD</td><td class="no">&cross;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="yes">&check;</td><td class="no">&cross;</td></tr>
+        <tr><td>PP + PD</td><td class="no">&cross;</td><td class="yes">&check;</td><td class="no">&cross;</td><td class="no">&cross;</td><td class="yes">&check;</td></tr>
+        <tr><td>MPC + PD</td><td class="no">&cross;</td><td class="no">&cross;</td><td class="no">&cross;</td><td class="no">&cross;</td><td class="no">&cross;</td></tr>
       </tbody>
     </table>
 
@@ -369,8 +592,8 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td>PD</td><td class="num">33.3%</td><td class="num">17,317</td><td class="num">111–44,644</td><td class="num">1.00</td><td class="num">7.63</td><td class="num">12.58</td></tr>
-        <tr><td>MPC</td><td class="num">86.7%</td><td class="num">3,015</td><td class="num">23–10,325</td><td class="num">1.47</td><td class="num">3.33</td><td class="num">1.54</td></tr>
+        <tr><td>PD</td><td class="num">33.3%</td><td class="num">17,317</td><td class="num">111&ndash;44,644</td><td class="num">1.00</td><td class="num">7.63</td><td class="num">12.58</td></tr>
+        <tr><td>MPC</td><td class="num">86.7%</td><td class="num">3,015</td><td class="num">23&ndash;10,325</td><td class="num">1.47</td><td class="num">3.33</td><td class="num">1.54</td></tr>
       </tbody>
     </table>
 
@@ -448,32 +671,63 @@
 
     <h3>Key Findings</h3>
     <ul>
-      <li><strong>Recovery controller dominates.</strong> MPC recovery reaches 86.7% success versus 33.3% for PD, with 5.7× lower mean damage (3,015 vs 17,317) and roughly twice the settling speed (3.3 s vs 7.6 s) (Table 3).</li>
-      <li><strong>PP + MPC is the best full stack.</strong> It succeeds in all five lead conditions and averages 3,513 damage; MPC + MPC has the lowest mean damage overall at 1,407 (Tables 1–2).</li>
-      <li><strong>Stanley + MPC is the most efficient success path.</strong> Among the high-success pairings it needs the fewest attempts per trial (1.2 vs 1.6 for PP + MPC and MPC + MPC), reaching 80% success with less iteration. With a single miss (vivace_45), it is a promising target for fine-tuning and further optimization (Tables 1–2).</li>
-      <li><strong>PD recovery is the binding constraint.</strong> No line-up controller lifts a PD pairing above 60% success, and MPC + PD fails every lead condition, regardless of how well the line-up is executed (Table 2).</li>
-      <li><strong>Line-up matters, but cannot compensate for weak recovery.</strong> Pure Pursuit, Stanley, and MPC line-ups all land in a 40–70% band, with Stanley yielding the lowest damage among them (8,584) (Table 4).</li>
-      <li><strong>Higher lead speed helps success but costs damage.</strong> Success climbs from 33.3% at 35 mph to 66.7% at 45–50 mph, while mean damage peaks at 50 mph (13,647) (Table 6).</li>
-      <li><strong>Lead-vehicle model shifts outcomes.</strong> Fullsize leads succeed most often (66.7%), Vivace least (50.0%), while Covet sits in between at 61.1% but with the highest mean damage (11,378) (Table 7).</li>
+      <li><strong>Recovery controller dominates.</strong> MPC recovery reaches 86.7% success versus 33.3% for PD, with 5.7&times; lower mean damage (3,015 vs 17,317) and roughly twice the settling speed (3.3&nbsp;s vs 7.6&nbsp;s) (Table&nbsp;3).</li>
+      <li><strong>PP + MPC is the best full stack.</strong> It succeeds in all five lead conditions and averages 3,513 damage; MPC + MPC has the lowest mean damage overall at 1,407 (Tables&nbsp;1&ndash;2).</li>
+      <li><strong>Stanley + MPC is the most efficient success path.</strong> Among the high-success pairings it needs the fewest attempts per trial (1.2 vs 1.6 for PP + MPC and MPC + MPC), reaching 80% success with less iteration and a single miss on <code>vivace_45</code> (Tables&nbsp;1&ndash;2).</li>
+      <li><strong>PD recovery is the binding constraint.</strong> No line-up controller lifts a PD pairing above 60% success, and MPC + PD fails every lead condition (Table&nbsp;2).</li>
+      <li><strong>Line-up matters, but cannot compensate for weak recovery.</strong> Pure Pursuit, Stanley, and MPC line-ups land in a 40&ndash;70% band, with Stanley yielding the lowest line-up damage among them (8,584) (Table&nbsp;4).</li>
+      <li><strong>Higher lead speed helps success but costs damage.</strong> Success climbs from 33.3% at 35&nbsp;mph to 66.7% at 45&ndash;50&nbsp;mph, while mean damage peaks at 50&nbsp;mph (13,647) (Table&nbsp;6).</li>
+      <li><strong>Lead-vehicle model shifts outcomes.</strong> Fullsize leads succeed most often (66.7%), Vivace least (50.0%), while Covet sits at 61.1% with the highest mean damage (11,378) (Table&nbsp;7).</li>
     </ul>
-    <p class="table-note">Each condition was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically robust estimates.</p>
+    <p class="table-note">Each condition in Tables 1&ndash;7 was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically robust estimates.</p>
 
-    <figure>Video placeholder: successful PIT</figure>
-    <figure>Video placeholder: recovery / failure case</figure>
-    <figure>Embedded demo video placeholder #1</figure>
-    <figure>Embedded demo video placeholder #2</figure>
+    <figure>
+      <img src="./assets/recovery_comparison.png"
+           alt="Closed-loop BeamNG post-PIT comparison showing yaw rate, cross-track error, and lead speed for MPC, PD, and BeamNG AI." />
+      <figcaption>
+        <strong>Figure 3. Closed-Loop Recovery Telemetry (Isolated Recovery Comparison Run).</strong> Under 6-state
+        Linear MPC, the pursuer stays controlled through a second pass and stops the target cleanly inside its lane
+        (yaw rate damped to 0&nbsp;deg/s by 44.3&nbsp;s). Under PD + lane keeping, cross-track error exceeds the
+        &minus;2.75&nbsp;m road edge and cycles past 7 attempts while the lead keeps fleeing.
+      </figcaption>
+    </figure>
+
+    <figure>
+      <img src="./assets/full_trial_timeline.png"
+           alt="High-speed BeamNG trial time series shaded across CHASE, LINE_UP, PIT, and RECOVER phases." />
+      <figcaption>
+        <strong>Figure 4. High-Speed Highway Trial Telemetry (85+ mph Approach, <code>auto_side</code> + MPC).</strong>
+        Synchronized with the bird's-eye GIF above: the pursuer matches speed in <code>LINE_UP</code>, executes the
+        PIT at 26.5&nbsp;s, and uses MPC in <code>RECOVER</code> to bring cross-track error smoothly back inside the
+        &plusmn;2.49&nbsp;m usable corridor while slowing with the immobilized target.
+      </figcaption>
+    </figure>
 
     <h3>Limitations</h3>
-    <p><span class="ph">[PLACEHOLDER: e.g., sample size, single map/vehicle, no perception.]</span></p>
+    <ul>
+      <li><strong>Sample size:</strong> Batch sweep cells use <em>n</em>&nbsp;=&nbsp;1 trial per condition; non-deterministic physics noise warrants multi-seed repeats before claiming statistical significance.</li>
+      <li><strong>Ground-truth simulator state:</strong> Vehicle poses, velocities, and road boundaries come directly from BeamNG telemetry and Lua queries rather than onboard camera, LiDAR, or radar estimation.</li>
+      <li><strong>Single pursuer &amp; map generalization:</strong> MPC dynamic knots are tuned specifically to the <code>etk800</code> chassis on Johnson Valley highways and are untested on gravel, wet pavement, or multi-car traffic.</li>
+      <li><strong>Linear tire and lag approximations:</strong> Linearized MPC falls back to bounded braking whenever post-impact sideslip exceeds &plusmn;20&deg;, heading error exceeds &plusmn;35&deg;, or yaw rate exceeds &plusmn;65&deg;/s.</li>
+    </ul>
   </section>
 
   <section id="reflection">
     <h2>Reflection and Future Work</h2>
-    <p><span class="ph">[PLACEHOLDER: what worked, what was difficult, and next steps.]</span></p>
+    <p>
+      Two engineering insights dominated development. First, <strong>post-impact stabilization drives system
+      reliability far more than marginal gains in geometric tracking</strong>: once MPC modeled steering lag
+      across speed knots and constrained future lateral offset with soft lane slack, multi-pass recovery became
+      repeatable and cut structural damage nearly sixfold. Second, separating steering authority by state
+      prevents conflicting objectives—keeping smooth path tracking in <code>LINE_UP</code> while intentionally
+      lifting road-guard braking inside <code>PIT</code> allowed decisive counter-steering through impact without
+      false aborts.
+    </p>
     <ul>
-      <li><span class="ph">[PLACEHOLDER: future work 1]</span></li>
-      <li><span class="ph">[PLACEHOLDER: future work 2]</span></li>
-      <li><span class="ph">[PLACEHOLDER: future work 3]</span></li>
+      <li><strong>Multi-seed statistical validation:</strong> Repeat the 3&nbsp;&times;&nbsp;2&nbsp;&times;&nbsp;5 matrix (plus full speed &times; model factorial and <code>auto_side</code> comparisons) over multiple random seeds to establish confidence intervals.</li>
+      <li><strong>Nonlinear / tire-aware MPC recovery:</strong> Replace the 6-state linear model with a Pacejka or nonlinear MPC formulation to remain active even above 20&deg; sideslip instead of falling back to straight-line braking.</li>
+      <li><strong>Onboard perception integration:</strong> Estimate lead pose, relative velocity, and lane boundaries from camera and radar/LiDAR streams rather than simulator ground truth.</li>
+      <li><strong>Traffic-aware PIT authorization:</strong> Extend dynamic open-flank selection with nearby-vehicle occupancy checks so a PIT is only triggered when the spin-out corridor is clear.</li>
     </ul>
   </section>
 
@@ -483,12 +737,12 @@
       <li>BeamNG GmbH. <em>BeamNG.tech</em> (Version 0.39.4) [Computer software]. <a href="https://beamng.tech">https://beamng.tech</a></li>
       <li>BeamNG GmbH. <em>BeamNGpy</em> (Version 1.37) [Computer software]. <a href="https://github.com/BeamNG/BeamNGpy">https://github.com/BeamNG/BeamNGpy</a></li>
       <li>Coulter, R. C. (1992). <em>Implementation of the Pure Pursuit Path Tracking Algorithm</em> (Tech. Rep. CMU-RI-TR-92-01). Carnegie Mellon University, Robotics Institute.</li>
-      <li>Thrun, S., Montemerlo, M., Dahlkamp, H., et al. (2006). Stanley: The robot that won the DARPA Grand Challenge. <em>Journal of Field Robotics, 23</em>(9), 661–692.</li>
-      <li>Kong, J., Pfeiffer, M., Schildbach, G., &amp; Borrelli, F. (2015). Kinematic and dynamic vehicle models for autonomous driving control design. In <em>IEEE Intelligent Vehicles Symposium (IV)</em> (pp. 1094–1099).</li>
-      <li>Mayne, D. Q., Rawlings, J. B., Rao, C. V., &amp; Scokaert, P. O. M. (2000). Constrained model predictive control: Stability and optimality. <em>Automatica, 36</em>(6), 789–814.</li>
-      <li>Stellato, B., Banjac, G., Goulart, P., Bemporad, A., &amp; Boyd, S. (2020). OSQP: An operator splitting solver for quadratic programs. <em>Mathematical Programming Computation, 12</em>(4), 637–672.</li>
+      <li>Thrun, S., Montemerlo, M., Dahlkamp, H., et al. (2006). Stanley: The robot that won the DARPA Grand Challenge. <em>Journal of Field Robotics, 23</em>(9), 661&ndash;692.</li>
+      <li>Kong, J., Pfeiffer, M., Schildbach, G., &amp; Borrelli, F. (2015). Kinematic and dynamic vehicle models for autonomous driving control design. In <em>IEEE Intelligent Vehicles Symposium (IV)</em> (pp. 1094&ndash;1099).</li>
+      <li>Mayne, D. Q., Rawlings, J. B., Rao, C. V., &amp; Scokaert, P. O. M. (2000). Constrained model predictive control: Stability and optimality. <em>Automatica, 36</em>(6), 789&ndash;814.</li>
+      <li>Stellato, B., Banjac, G., Goulart, P., Bemporad, A., &amp; Boyd, S. (2020). OSQP: An operator splitting solver for quadratic programs. <em>Mathematical Programming Computation, 12</em>(4), 637&ndash;672.</li>
       <li>Rajamani, R. (2011). <em>Vehicle Dynamics and Control</em> (2nd ed.). Springer.</li>
-      <li>Åström, K. J., &amp; Hägglund, T. (1995). <em>PID Controllers: Theory, Design, and Tuning</em> (2nd ed.). Instrument Society of America.</li>
+      <li>&Aring;str&ouml;m, K. J., &amp; H&auml;gglund, T. (1995). <em>PID Controllers: Theory, Design, and Tuning</em> (2nd ed.). Instrument Society of America.</li>
     </ol>
   </section>
 
@@ -527,7 +781,7 @@
     .filter(Boolean);
 
   function setActiveLink() {
-    const offset = 130;
+    const offset = 155;
     let current = sections[0];
     for (const s of sections) {
       if (s.getBoundingClientRect().top <= offset) current = s;
