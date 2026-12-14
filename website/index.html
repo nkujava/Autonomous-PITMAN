@@ -137,6 +137,38 @@
     ul, ol.steps { margin: 10px 0 16px; padding-left: 22px; }
     li { margin: 6px 0; }
 
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
+    .video-slot {
+      border: 1px dashed #cbd5e1;
+      border-radius: 6px;
+      background: var(--soft);
+      padding: 16px;
+    }
+    .video-slot .slot-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .video-slot h4 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--text);
+    }
+    .video-slot p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
     figure {
       margin: 18px 0;
       border: 1px solid var(--line);
@@ -271,6 +303,19 @@
         During <code>LINE UP</code>, the 20&nbsp;Hz sampling planner evaluates 9 candidate 2.0&nbsp;s rollouts (gray) toward the predicted rear flank (green star) and feeds the lowest-cost path (cyan) to Linear MPC. After <code>PIT</code> spins the target past 60&deg;, <code>RECOVER</code> tracks the road centerline (green dashed) to damp yaw inside the usable road edges.
       </figcaption>
     </figure>
+
+    <div class="video-slot">
+      <span class="slot-tag">Planned Video Slot 1 &middot; Primary Task Demo</span>
+      <h4>End-to-End Autonomous PIT &amp; Recovery in BeamNG.tech (<code>jv_hw_2</code>)</h4>
+      <p>
+        Drop <code>website/assets/videos/full_pit_demo.mp4</code> (20&ndash;30&nbsp;s, 1080p) here: chase-camera view showing
+        <code>CHASE &rarr; LINE_UP &rarr; PIT &rarr; RECOVER &rarr; STOP</code> on a full highway run.
+      </p>
+      <!-- Ready-to-use embed once recorded:
+      <video controls autoplay muted loop playsinline width="100%">
+        <source src="./assets/videos/full_pit_demo.mp4" type="video/mp4" />
+      </video> -->
+    </div>
   </section>
 
   <section id="approach">
@@ -369,7 +414,7 @@
         To bridge both path tracking and post-impact lane stabilization, <code>MPCRecoveryController</code> solves a constrained quadratic program over a $N = 20$-step ($1.0\text{ s}$) horizon at 20&nbsp;Hz via <strong>OSQP</strong>, with system matrices $(A(v), B(v))$ relinearized every $2\text{ m/s}$ from BeamNG ETK&nbsp;800 step-response fits across $10.3\text{–}29.9\text{ m/s}$:
         <div class="eq-box">
           $$\mathbf{z}_{k+1} = A(v)\,\mathbf{z}_k + B(v)\,\mathbf{u}_k, \qquad \mathbf{z}_k = \begin{bmatrix} e_y & e_\psi & v_\perp & r & e_v & \delta_{k-1} \end{bmatrix}^\top, \qquad \mathbf{u}_k = \begin{bmatrix}\delta_k \\ a_k\end{bmatrix}$$
-          $$\min_{\mathbf{u},\, s \ge 0} \sum_{k=0}^{N-1} \Bigl(\|\mathbf{z}_{k+1} - \mathbf{z}_{k+1}^\star\|_Q^2 + \|\mathbf{u}_k\|_R^2 + \|\mathbf{u}_k - \mathbf{u}_{k-1}\|_S^2 + 80\,s_k^2 + 200\,s_k\Bigr)$$
+          $$\min_{\mathbf{u},\, s \ge 0} \sum_{k=0}^{N-1} \Bigl(\|\mathbf{z}_{k+1} - \mathbf{z}_{k+1}^\star\|_Q^2 + \|\mathbf{u}_k\|_R^2 + \|\mathbf{u}_k - \mathbf{u}_{k-1}\|_S^2 + 40\,s_k^2 + 200\,s_k\Bigr)$$
           $$\text{s.t.}\quad |\delta_k - \delta_{k-1}| \le \Delta\delta_{\max}, \quad l_k - s_k \le e_{y, k+1} \le u_k + s_k, \quad s_k \ge 0$$
           <p class="eq-note">where $\delta_{k-1}$ captures steering actuator lag, slack $s_k$ enforces soft road boundaries queried from BeamNG, $Q$ penalizes cross-track/heading/lateral-slip/yaw-rate/speed errors, and <code>RECOVER</code> switches reference $\mathbf{z}^\star$ to the road centerline while suppressing throttle whenever $|\beta| &gt; 4^\circ$ or outside stability thresholds.</p>
         </div>
@@ -384,6 +429,21 @@
         </div>
       </li>
     </ol>
+
+    <h3>High-Speed Adaptation &amp; Road-Aware Recovery</h3>
+    <ul>
+      <li><strong>Dynamic open-flank &amp; anti-weave staging (<code>auto_side</code>):</strong> Evaluates road-edge clearance over a rolling 1.5&ndash;2.0&nbsp;s window, selects the open flank (lead hugging left &rarr; PIT right; lead right &rarr; PIT left), requires a 0.75&nbsp;m hysteresis margin to switch, and holds rear-side staging while the target weaves.</li>
+      <li><strong>High-speed envelope (up to 45&nbsp;m/s &approx; 100&nbsp;mph):</strong> For <code>etk800</code> pursuits (<code>jv_hw_2_pit_90mph.yaml</code>), steering slew tapers linearly above 15&nbsp;m/s in <code>PATH_TRACKING</code> and above 30&nbsp;m/s in <code>RECOVERY</code>, while <code>_lineup_road_guard</code> intervenes only near the corridor edge and disables braking inside <code>PIT</code>.</li>
+      <li><strong>Standalone lane-return pipeline (<code>road_recovery.py</code>):</strong> Evaluates 10&nbsp;Hz, 30&nbsp;m road geometry across <code>disturbance &rarr; stabilize &rarr; return_right &rarr; right_lane</code>, holding stabilization until yaw rate (&le;8&deg;/s), heading (&le;10&deg;), and sideslip (&le;4&deg;) settle for 0.5&nbsp;s.</li>
+    </ul>
+
+    <div class="video-slot">
+      <span class="slot-tag">Planned Video Slot 2 &middot; Dynamic Side &amp; 90 mph Pursuit</span>
+      <h4>Open-Flank Adaptation &amp; High-Speed Line-Up (<code>auto_side</code> / <code>jv_hw_2_pit_90mph</code>)</h4>
+      <p>
+        Drop <code>website/assets/videos/auto_side_90mph.mp4</code> (15&ndash;20&nbsp;s) here: demonstrates flank switching against an evasive/weaving lead and high-speed MPC speed matching.
+      </p>
+    </div>
   </section>
 
   <section id="implementation">
@@ -702,6 +762,23 @@
         &plusmn;2.49&nbsp;m usable corridor while slowing with the immobilized target.
       </figcaption>
     </figure>
+
+    <div class="video-grid">
+      <div class="video-slot">
+        <span class="slot-tag">Planned Video Slot 3 &middot; Side-by-Side Comparison</span>
+        <h4>PD Recovery Spin-Out vs. 6-State MPC Stabilization</h4>
+        <p>
+          Drop <code>website/assets/videos/pd_vs_mpc_recovery.mp4</code> (15&ndash;20&nbsp;s) here: split-screen showing PD leaving the corridor after impact versus MPC damping yaw inside the lane.
+        </p>
+      </div>
+      <div class="video-slot">
+        <span class="slot-tag">Planned Video Slot 4 &middot; Single-Car SysID &amp; Lane Return</span>
+        <h4>Injected Steering Impulse &amp; Right-Lane Return (<code>run_road_recovery.py</code>)</h4>
+        <p>
+          Drop <code>website/assets/videos/road_recovery_divider.mp4</code> (10&ndash;15&nbsp;s) here: shows <code>disturbance &rarr; stabilize &rarr; return_right &rarr; right_lane</code> on <code>tech_ground</code> / Johnson Valley.
+        </p>
+      </div>
+    </div>
 
     <h3>Limitations</h3>
     <ul>
