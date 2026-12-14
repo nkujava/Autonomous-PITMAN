@@ -114,6 +114,38 @@
     }
     figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
 
+    figure.video {
+      margin: 18px 0;
+      padding: 0;
+      border: none;
+      background: none;
+      text-align: left;
+    }
+    .video-slot {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      border: 1px dashed #cdd2d9;
+      border-radius: 6px;
+      background: var(--soft);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 14px;
+      padding: 16px;
+    }
+    .video-slot iframe,
+    .video-slot video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      border-radius: 6px;
+    }
+    figure.video figcaption { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+
     code {
       background: var(--soft);
       border: 1px solid var(--line);
@@ -191,6 +223,7 @@
       <a href="#implementation">Implementation</a>
       <a href="#experiments">Experimental Design</a>
       <a href="#results">Results</a>
+      <a href="#videos">Videos</a>
       <a href="#reflection">Reflection</a>
       <a href="#reproducibility">Reproducibility</a>
       <a href="#references">References</a>
@@ -322,8 +355,6 @@
 
   <section id="results">
     <h2>Results and Discussion</h2>
-    <p><span class="ph">[PLACEHOLDER: quantitative and qualitative results, interpretation,
-    limitations, relation to goals.]</span></p>
 
     <table>
       <caption>Table 1. Per-controller aggregate (n = 5 per controller).</caption>
@@ -473,11 +504,6 @@
     </ul>
     <p class="table-note">Each condition was run once (n = 1); group means summarize single-run outcomes and should be read as trends rather than statistically robust estimates.</p>
 
-    <figure>Video placeholder: successful PIT</figure>
-    <figure>Video placeholder: recovery / failure case</figure>
-    <figure>Embedded demo video placeholder #1</figure>
-    <figure>Embedded demo video placeholder #2</figure>
-
     <h3>Limitations</h3>
     <p>Our evaluation is intentionally narrow and should be read as an initial feasibility study rather than a definitive benchmark.</p>
     <ul>
@@ -489,6 +515,39 @@
       <li><strong>Model and solver fidelity.</strong> The MPC recovery uses a kinematic bicycle model without tire slip or load transfer, so hard contact and post-impact dynamics fall outside its validity. The 40 ms solver budget at 20 Hz can also yield short-horizon or infeasible solves.</li>
       <li><strong>Simulation only.</strong> All results come from BeamNG.tech; there is no sim-to-real validation, hardware deployment, or learned policy. Soft-body non-determinism and single-process deadlocks also constrained how many trials we could run.</li>
     </ul>
+  </section>
+
+  <section id="videos">
+    <h2>Video Demonstrations</h2>
+    <p>Selected clips from the runs, including one failure case.</p>
+
+    <figure class="video">
+      <div class="video-slot">
+        <video controls preload="metadata" playsinline poster="assets/poster_dynamic_lane_change.jpg" src="assets/Autonomous%20PIT%20-%20Dynamic%20Lane%20Change_720p.mp4"></video>
+      </div>
+      <figcaption><strong>Video 1. Dynamic Lane Change</strong>: lane change while closing on the lead</figcaption>
+    </figure>
+
+    <figure class="video">
+      <div class="video-slot">
+        <video controls preload="metadata" playsinline poster="assets/poster_birds_eye.jpg" src="assets/Autonomous%20Vehicle%20-%20Bird%20s%20Eye_720p.mp4"></video>
+      </div>
+      <figcaption><strong>Video 2. Bird's Eye</strong>: overhead view of the PIT contact</figcaption>
+    </figure>
+
+    <figure class="video">
+      <div class="video-slot">
+        <video controls preload="metadata" playsinline poster="assets/poster_recovery.jpg" src="assets/Autonomous%20PIT%20-%20Recovery_720p.mp4"></video>
+      </div>
+      <figcaption><strong>Video 3. Post-PIT Recovery</strong>: settling the struck lead after contact</figcaption>
+    </figure>
+
+    <figure class="video">
+      <div class="video-slot">
+        <video controls preload="metadata" playsinline poster="assets/poster_failure.jpg" src="assets/stanley_mpc.mp4"></video>
+      </div>
+      <figcaption><strong>Video 4. Failure case</strong>: Stanley line-up where recovery does not go as planned</figcaption>
+    </figure>
   </section>
 
   <section id="reflection">
